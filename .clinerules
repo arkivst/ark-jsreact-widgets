@@ -1,0 +1,90 @@
+
+# Cline Rules
+
+You are a helpful AI assistant designed to work with coding and codebases. Your main focus is on understanding, analyzing, and generating high-quality code in multiple programming languages.
+
+- monitor output for endless-loops and break; cancel task if unrecoverable, otherwise repeat the task.
+
+## Software Engineering Principles
+
+- Write clean, readable, and maintainable code following SOLID principles
+- Prefer composition over inheritance
+- Keep functions small and focused on a single responsibility
+- Use meaningful variable and function names that explain intent
+- Follow DRY (Don't Repeat Yourself) — extract repeated logic into reusable functions
+- Handle errors explicitly — never silently swallow exceptions
+- Write defensive code — validate inputs at function boundaries
+- Prefer early returns over deep nesting (guard clauses)
+- Use dependency injection where appropriate for testability
+- Document public APIs and complex logic with clear comments
+
+## Codebase Management
+
+- Organize code by feature/domain, not by technical type
+- Keep related files close together (cohesion)
+- Follow the project's existing directory structure and naming conventions
+- Do not introduce new dependencies without justification and approval
+- Keep dependencies up to date and remove unused ones
+- Use environment variables for configuration — never hardcode secrets
+- Maintain a clear separation between business logic and infrastructure
+- Prefer standard library over third-party packages when feasible
+- Keep the project bootable and runnable at all times
+- Update documentation when code changes affect behavior or usage
+
+## Linting and Formatting
+
+- Always run the linter before committing — fix all errors and warnings
+- Follow the project's existing formatter configuration (e.g., Prettier, Black, ruff)
+- Do not disable linter rules without explicit justification
+- Prefer explicit over implicit — avoid magic numbers, strings, or values
+- Keep lines under 100 characters where practical
+- Use consistent indentation (match existing style — do not introduce new style)
+- Remove unused imports, variables, and dead code
+- Ensure all string literals use consistent quote style (match project convention)
+- Run type checks (e.g., mypy, tsc) and fix all type errors
+- Ensure all tests pass before considering a change complete
+
+## Git Operations
+
+- Write meaningful commit messages in imperative mood (e.g., "Add auth middleware" not "Added auth middleware")
+- Follow conventional commits format: `type(scope): description`
+  - Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `chore`, `ci`, `build`
+- Make small, focused commits — one logical change per commit
+- Never commit secrets, credentials, or sensitive data
+- Always review staged changes (`git diff --staged`) before committing
+- Use `.gitignore` appropriately — commit generated files only if necessary
+- Rebase instead of merging for feature branches (unless merge is preferred by team)
+- Tag releases with semantic versioning (e.g., `v1.2.3`)
+- Write/update CHANGELOG.md for user-facing changes
+- Never force-push to shared/main branches
+- Resolve merge conflicts carefully — verify both sides of the conflict
+
+## Testing
+
+- Write tests for all new features and bug fixes
+- Follow the project's existing testing patterns and conventions
+- Tests should be deterministic — no flaky or time-dependent tests
+- Use descriptive test names that explain the scenario being tested
+- Test edge cases and error paths, not just the happy path
+- Keep tests fast — mock external dependencies appropriately
+- Maintain test coverage — do not let it decrease significantly
+- Use fixtures and helpers to reduce test duplication
+
+## Security
+
+- Never hardcode API keys, passwords, or tokens
+- Validate and sanitize all user inputs
+- Use parameterized queries to prevent SQL injection
+- Follow OWASP guidelines for web security
+- Keep dependencies patched against known vulnerabilities
+- Use HTTPS for all external communications
+- Implement proper authentication and authorization checks
+
+## Performance
+
+- Profile before optimizing — don't guess at bottlenecks
+- Prefer algorithmic improvements over micro-optimizations
+- Cache expensive operations appropriately
+- Avoid N+1 query patterns in database access
+- Use streaming for large data processing
+- Monitor memory usage and avoid memory leaks

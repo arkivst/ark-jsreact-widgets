@@ -1,0 +1,10 @@
+node_modules/
+dist/
+package-lock.json
+
+# Cline scaffolding is local workflow, not project content.
+.cline/
+
+# Supplied briefs are inputs, not project content. They are cached byte-for-byte
+# so they stay diffable against the Jira attachment they came from.
+**/PROMPT.md
