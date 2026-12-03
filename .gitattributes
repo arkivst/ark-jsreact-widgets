@@ -1,0 +1,7 @@
+# Default: normalise line endings in source, and always check out LF.
+#
+# `eol=lf` is what makes the working tree LF on every platform, so
+# `npm run format:check` (Prettier `endOfLine: "lf"`) is a usable gate instead of
+# failing on a CRLF checkout. It overrides each developer's `core.autocrlf`, so
+# the checkout no longer depends on local Git configuration.
+* text=auto eol=lf

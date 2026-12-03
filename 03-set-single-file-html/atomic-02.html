@@ -1,0 +1,1217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Atomic 02 — neutron/proton nucleus with a lagging electron vortex</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --ink: #e9f0ff;
+    --muted: #8ea3c4;
+    --accent: #58c8fa;
+    --accent-2: #a678ff;
+    --panel-bg: rgba(11, 15, 24, 0.78);
+    --line: rgba(140, 170, 220, 0.16);
+    --radius: 16px;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body { height: 100%; }
+
+  body {
+    margin: 0;
+    overflow: hidden;
+    font: 13px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--ink);
+    background: radial-gradient(circle at 58% 42%, #0e1729 0%, #070a12 58%, #04060b 100%);
+  }
+
+  #scene {
+    position: fixed;
+    inset: 0;
+    display: block;
+    touch-action: none;
+  }
+
+  .panel {
+    position: fixed;
+    left: 16px;
+    top: 16px;
+    bottom: 16px;
+    width: 332px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    padding: 14px 16px 12px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--panel-bg);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    backdrop-filter: blur(16px) saturate(120%);
+    box-shadow: 0 18px 50px rgba(2, 6, 14, 0.6);
+    scrollbar-width: thin;
+    scrollbar-color: rgba(140, 170, 220, 0.35) transparent;
+  }
+
+  .panel::-webkit-scrollbar { width: 8px; }
+  .panel::-webkit-scrollbar-thumb {
+    background: rgba(140, 170, 220, 0.3);
+    border-radius: 99px;
+  }
+
+  .panel h1 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 650;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .panel .sub {
+    margin: 3px 0 0;
+    color: var(--muted);
+    font-size: 11.5px;
+  }
+
+  .section {
+    display: grid;
+    gap: 8px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+  }
+
+  .section > .section,
+  .pad-block {
+    display: grid;
+    gap: 6px;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .section h2 {
+    margin: 0;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .row {
+    display: grid;
+    grid-template-columns: 98px 1fr 42px;
+    grid-template-areas: "label slider value";
+    align-items: center;
+    gap: 8px;
+  }
+
+  .row .label {
+    grid-area: label;
+    font-size: 11.5px;
+    line-height: 1.25;
+  }
+
+  .row output {
+    grid-area: value;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    font-size: 11px;
+    color: var(--accent);
+  }
+
+  .row input[type="range"] { grid-area: slider; }
+
+  input[type="range"] {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    height: 16px;
+    margin: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, rgba(88, 200, 250, 0.55), rgba(166, 120, 255, 0.5));
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    margin-top: -5px;
+    border-radius: 50%;
+    background: #e2f4ff;
+    border: 1px solid rgba(88, 200, 250, 0.9);
+    box-shadow: 0 0 10px rgba(88, 200, 250, 0.55);
+  }
+
+  input[type="range"]::-moz-range-track {
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, rgba(88, 200, 250, 0.55), rgba(166, 120, 255, 0.5));
+  }
+
+  input[type="range"]::-moz-range-thumb {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: #e2f4ff;
+    border: 1px solid rgba(88, 200, 250, 0.9);
+    box-shadow: 0 0 10px rgba(88, 200, 250, 0.55);
+  }
+
+  .buttons { display: flex; gap: 8px; }
+
+  .btn {
+    flex: 1;
+    padding: 8px 10px;
+    border-radius: 9px;
+    border: 1px solid rgba(140, 170, 220, 0.24);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--ink);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 550;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+  }
+
+  .btn:hover {
+    background: rgba(88, 200, 250, 0.14);
+    border-color: rgba(88, 200, 250, 0.45);
+  }
+
+  .btn:active { transform: translateY(1px); }
+
+  .btn[aria-pressed="true"] {
+    background: rgba(88, 200, 250, 0.2);
+    border-color: rgba(88, 200, 250, 0.6);
+    box-shadow: inset 0 0 12px rgba(88, 200, 250, 0.18);
+  }
+
+  .btn.flash { animation: btn-flash 0.45s ease-out; }
+
+  @keyframes btn-flash {
+    from { background: rgba(166, 120, 255, 0.5); }
+    to { background: rgba(255, 255, 255, 0.04); }
+  }
+
+  .btn:focus-visible,
+  .pad:focus-visible,
+  input[type="range"]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .pad {
+    display: block;
+    width: 100%;
+    height: 66px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    cursor: crosshair;
+    touch-action: none;
+  }
+
+  .pad-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .swatch {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    background: #f37149;
+  }
+
+  .pad-meta .hex { color: var(--ink); }
+  .pad-meta .rgb { margin-left: auto; }
+
+  .footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .footer .stats { font-variant-numeric: tabular-nums; }
+  .footer .btn { flex: 0 0 auto; padding: 6px 12px; }
+
+  .hint {
+    margin: 0;
+    font-size: 10.5px;
+    color: rgba(142, 163, 196, 0.75);
+  }
+
+  @media (max-width: 959px) {
+    .panel {
+      left: 10px;
+      right: 10px;
+      top: auto;
+      bottom: 10px;
+      width: auto;
+      max-height: 48vh;
+      gap: 12px;
+      padding: 14px;
+      border-radius: 14px;
+    }
+
+    .panel h1 { font-size: 13.5px; }
+    .section { gap: 8px; padding-top: 10px; }
+    .pad { height: 72px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="Animated 3D atom: a proton and neutron nucleus with electrons orbiting on translucent shells"></canvas>
+
+<aside class="panel" id="panel" aria-label="Atom controls">
+  <header>
+    <h1>Atomic 02</h1>
+    <p class="sub">proton + neutron nucleus · lagging electron vortex</p>
+  </header>
+
+  <section class="section">
+    <h2>Electrons</h2>
+    <label class="row" for="electrons">
+      <span class="label">Count</span>
+      <output id="electronsOut" for="electrons">8</output>
+      <input id="electrons" type="range" min="0" max="20" step="1" value="8">
+    </label>
+    <label class="row" for="tracer">
+      <span class="label">Tracer arc</span>
+      <output id="tracerOut" for="tracer">130°</output>
+      <input id="tracer" type="range" min="0" max="360" step="1" value="130">
+    </label>
+    <label class="row" for="speed">
+      <span class="label">Orbit speed</span>
+      <output id="speedOut" for="speed">×1.00</output>
+      <input id="speed" type="range" min="0" max="3" step="0.05" value="1">
+    </label>
+    <label class="row" for="axisX">
+      <span class="label">X angular momentum</span>
+      <output id="axisXOut" for="axisX">22%</output>
+      <input id="axisX" type="range" min="0" max="100" step="1" value="22">
+    </label>
+    <label class="row" for="axisY">
+      <span class="label">Y angular momentum</span>
+      <output id="axisYOut" for="axisY">10%</output>
+      <input id="axisY" type="range" min="0" max="100" step="1" value="10">
+    </label>
+    <label class="row" for="axisZ">
+      <span class="label">Z angular momentum</span>
+      <output id="axisZOut" for="axisZ">0%</output>
+      <input id="axisZ" type="range" min="0" max="100" step="1" value="0">
+    </label>
+    <label class="row" for="hueShift">
+      <span class="label">Hue shift</span>
+      <output id="hueShiftOut" for="hueShift">0°</output>
+      <input id="hueShift" type="range" min="0" max="360" step="1" value="0">
+    </label>
+    <div class="buttons">
+      <button id="mode" class="btn" type="button" aria-pressed="true">Multi colour</button>
+      <button id="randomize" class="btn" type="button">Randomize</button>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>Shells</h2>
+    <label class="row" for="shellOpacity">
+      <span class="label">Shell opacity</span>
+      <output id="shellOpacityOut" for="shellOpacity">22%</output>
+      <input id="shellOpacity" type="range" min="0" max="100" step="1" value="22">
+    </label>
+  </section>
+
+  <section class="section">
+    <h2>Nucleus</h2>
+    <label class="row" for="nucleusOpacity">
+      <span class="label">Nucleus opacity</span>
+      <output id="nucleusOpacityOut" for="nucleusOpacity">92%</output>
+      <input id="nucleusOpacity" type="range" min="0" max="100" step="1" value="92">
+    </label>
+    <div class="pad-block">
+      <span class="label">Nucleus colour · drag the pad</span>
+      <canvas id="pad" class="pad" width="300" height="82" tabindex="0"
+              aria-label="Nucleus colour pad: horizontal axis sets hue, vertical axis sets lightness"></canvas>
+      <div class="pad-meta">
+        <span class="swatch" id="swatch"></span>
+        <span class="hex" id="nucleusHex">#F37149</span>
+        <span class="rgb" id="nucleusRgb">rgb(243, 113, 73)</span>
+      </div>
+    </div>
+    <label class="row" for="nucleusSize">
+      <span class="label">Nucleus size</span>
+      <output id="nucleusSizeOut" for="nucleusSize">×1.00</output>
+      <input id="nucleusSize" type="range" min="0.4" max="2.2" step="0.05" value="1">
+    </label>
+    <label class="row" for="forward">
+      <span class="label">Forward speed</span>
+      <output id="forwardOut" for="forward">25%</output>
+      <input id="forward" type="range" min="0" max="100" step="1" value="25">
+    </label>
+    <label class="row" for="vortex">
+      <span class="label">Vortex strength</span>
+      <output id="vortexOut" for="vortex">35%</output>
+      <input id="vortex" type="range" min="0" max="100" step="1" value="35">
+    </label>
+  </section>
+
+  <footer class="footer">
+    <span class="stats" id="stats">— fps</span>
+    <button id="pause" class="btn" type="button" aria-pressed="false">Pause</button>
+  </footer>
+  <p class="hint">Move the pointer to nudge the camera · space = pause · R = randomise</p>
+</aside>
+<script>
+(() => {
+  'use strict';
+
+  /* ---------------------------------------------------------------------
+   * Atomic 02 — a 3D projected atom driven by small numerical algorithms.
+   *
+   *  - every electron owns an orbit plane whose normal (its angular
+   *    momentum) is precessed a little each frame by the X/Y/Z sliders,
+   *    so the electron paints a rosette instead of retracing a circle
+   *  - the nucleus "flies forward": each electron's orbit centre lags
+   *    behind it by a smoothed amount, and vortex strength squeezes every
+   *    ring while flaring the ones that trail furthest, so the swarm
+   *    closes into a funnel with a tight neck at the nucleus
+   *  - shells are translucent spheres at each electron's radius
+   *  - trails are ring buffers trimmed by swept arc angle, not by frames
+   * ------------------------------------------------------------------- */
+
+  const TAU = Math.PI * 2;
+  const DEG = Math.PI / 180;
+  const MAX_LAG = 2.2;            // world units an electron can trail behind
+  const MAX_TRAIL_POINTS = 130;   // hard cap on trail samples per electron
+  const TRAIL_STEP = 0.05;        // radians between trail samples (~2.9°)
+  const LIGHT_MIN = 26;           // colour pad lightness range
+  const LIGHT_MAX = 86;
+  const SHELL_HUES = 300;         // hue sweep used by "multi colour"
+
+  const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const rand = (lo, hi) => lo + Math.random() * (hi - lo);
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const canvas = document.getElementById('scene');
+  const ctx = canvas.getContext('2d');
+  const panel = document.getElementById('panel');
+  const stats = document.getElementById('stats');
+
+  /* Values below are replaced by the markup's sliders during init(), so the
+   * document is the single source of truth for the starting state. */
+  const settings = {
+    electrons: 8,
+    tracer: 130,
+    speed: 1,
+    axisX: 0.22,
+    axisY: 0.1,
+    axisZ: 0,
+    baseHue: 196,
+    hueShift: 0,
+    multi: true,
+    shellOpacity: 22,
+    nucleusOpacity: 92,
+    nucleusHue: 14,
+    nucleusLight: 62,
+    nucleusSize: 1,
+    forward: 0.25,
+    vortex: 0.35,
+  };
+
+  const state = { time: 0, paused: false, frames: 0, fps: 0, fpsAt: 0 };
+
+  /* Fixed camera, plus a small pointer-driven parallax on top of it. */
+  const CAM = { yaw: -0.34, pitch: 0.52, dist: 3.1 };
+  const orbit = { yaw: CAM.yaw, pitch: CAM.pitch };
+  const pointer = { tx: 0, ty: 0 };
+  const cam = { cy: 1, sy: 0, cp: 1, sp: 0 };
+  const view = { dpr: 1, w: 0, h: 0, cx: 0, cyBase: 0, pxBase: 220, px: 220, cy: 0, bg: null };
+
+  let electrons = [];
+  const stars = [];
+
+  /* --------------------------- 3D helpers ---------------------------- */
+
+  function normalize(v) {
+    const len = Math.hypot(v[0], v[1], v[2]) || 1;
+    return [v[0] / len, v[1] / len, v[2] / len];
+  }
+
+  /** Rodrigues-style rotation about a world axis (0 = X, 1 = Y, 2 = Z). */
+  function rotateAround(v, axis, ang) {
+    const c = Math.cos(ang);
+    const s = Math.sin(ang);
+    const [x, y, z] = v;
+    if (axis === 0) return [x, y * c - z * s, y * s + z * c];
+    if (axis === 1) return [x * c + z * s, y, z * c - x * s];
+    return [x * c - y * s, x * s + y * c, z];
+  }
+
+  /** Two orthonormal in-plane vectors for a plane whose normal is n. */
+  function planeBasis(n) {
+    const ref = Math.abs(n[1]) < 0.88 ? [0, 1, 0] : [1, 0, 0];
+    let ux = ref[1] * n[2] - ref[2] * n[1];
+    let uy = ref[2] * n[0] - ref[0] * n[2];
+    let uz = ref[0] * n[1] - ref[1] * n[0];
+    const len = Math.hypot(ux, uy, uz) || 1;
+    ux /= len;
+    uy /= len;
+    uz /= len;
+    return [
+      ux, uy, uz,
+      n[1] * uz - n[2] * uy,
+      n[2] * ux - n[0] * uz,
+      n[0] * uy - n[1] * ux,
+    ];
+  }
+
+  function prepareCamera() {
+    cam.cy = Math.cos(orbit.yaw);
+    cam.sy = Math.sin(orbit.yaw);
+    cam.cp = Math.cos(orbit.pitch);
+    cam.sp = Math.sin(orbit.pitch);
+  }
+
+  /**
+   * Perspective projection: yaw then pitch, then divide by depth.
+   * z grows away from the camera, so trailing electrons shrink (camera
+   * matching keeps the nucleus pinned near the middle of the free area).
+   */
+  function project(x, y, z) {
+    const x1 = x * cam.cy - z * cam.sy;
+    const z1 = x * cam.sy + z * cam.cy;
+    const y2 = y * cam.cp + z1 * cam.sp;
+    const z2 = -y * cam.sp + z1 * cam.cp;
+    const s = CAM.dist / Math.max(0.35, CAM.dist + z2);
+    return {
+      x: view.cx + x1 * s * view.px,
+      y: view.cy - y2 * s * view.px,
+      s,
+      z: z2,
+    };
+  }
+  /* ---------------------------- scene --------------------------------- */
+
+  /**
+   * One electron per shell radius, spread evenly from 0.30 to 1.0 world
+   * units. Each keeps its own orbit normal, precession factor and phase.
+   */
+  function buildElectrons() {
+    const count = clamp(Math.round(settings.electrons), 0, 20);
+    const previous = electrons;
+    const next = [];
+
+    for (let i = 0; i < count; i++) {
+      const t = count === 1 ? 0.55 : i / (count - 1);
+      const r = 0.3 + 0.7 * t;
+      const old = previous[i];
+      const tilt = 0.18 + 0.42 * Math.abs(Math.sin(i * 1.9 + 0.6));
+      const roll = i * 2.399;               // golden angle keeps phases apart
+
+      next.push({
+        r,
+        phase: old ? old.phase : roll,
+        dir: i % 2 === 0 ? 1 : -1,          // neighbouring shells counter-spin
+        omega: 1.05 / Math.sqrt(r),         // Kepler-like: inner shells are faster
+        /* Mostly perpendicular to the forward (+Z) axis, so the lagging
+         * rings stack into a tunnel; the tilt keeps them from looking flat. */
+        normal: normalize([
+          Math.sin(tilt) * Math.cos(roll),
+          Math.sin(tilt) * Math.sin(roll),
+          Math.cos(tilt),
+        ]),
+        precess: 0.55 + 0.9 * t,            // outer shells precess a little faster
+        lag: old ? old.lag : 0,
+        radius: r,
+        center: [0, 0, 0],
+        pos: [r, 0, 0],
+        sweep: 0,
+        pending: 0,
+        trail: [],
+        hue: 0,
+      });
+    }
+
+    electrons = next;
+  }
+
+  function hueFor(index, count) {
+    const spread = settings.multi && count > 1 ? (index / (count - 1)) * SHELL_HUES : 0;
+    return (((settings.baseHue + settings.hueShift + spread) % 360) + 360) % 360;
+  }
+
+  function initStars() {
+    stars.length = 0;
+    const count = window.innerWidth < 700 ? 80 : 150;
+    for (let i = 0; i < count; i++) {
+      stars.push({
+        x: rand(-3.4, 3.4),
+        y: rand(-2.4, 2.4),
+        z: rand(-2.2, 2.6),
+        r: rand(0.5, 1.6),
+        a: rand(0.18, 0.7),
+      });
+    }
+  }
+
+  /** Size the canvas to the viewport and centre the atom in the free area. */
+  function layout() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+
+    view.dpr = dpr;
+    view.w = w;
+    view.h = h;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    canvas.style.width = `${w}px`;
+    canvas.style.height = `${h}px`;
+
+    const rect = panel.getBoundingClientRect();
+    const gap = 12;
+    const free = w >= 960
+      ? { x: rect.right + gap, y: 0, w: Math.max(160, w - rect.right - gap * 2), h }
+      : { x: 0, y: 0, w, h: Math.max(150, rect.top - gap) };
+
+    view.cx = free.x + free.w / 2;
+    view.cyBase = free.y + free.h * 0.56;
+    view.pxBase = Math.min(free.w, free.h) * 0.38;
+
+    const bg = ctx.createRadialGradient(
+      view.cx, view.cyBase, 0,
+      view.cx, view.cyBase, Math.max(w, h) * 0.72,
+    );
+    bg.addColorStop(0, '#0f1a2d');
+    bg.addColorStop(0.45, '#070b13');
+    bg.addColorStop(1, '#03050a');
+    view.bg = bg;
+  }
+  /* --------------------------- physics -------------------------------- */
+
+  function update(dt) {
+    const axisStep = dt * 0.3;      // rad/s at a slider value of 1
+    const trailLimit = settings.tracer * DEG;
+
+    for (const e of electrons) {
+      const omega = e.omega * settings.speed;
+      e.phase += omega * e.dir * dt;
+
+      /* Angular momentum: tilt the orbit normal a little on each axis. The
+       * plane never repeats, so the electron traces a rosette. */
+      if (settings.axisX > 0) e.normal = rotateAround(e.normal, 0, axisStep * settings.axisX * e.precess);
+      if (settings.axisY > 0) e.normal = rotateAround(e.normal, 1, axisStep * settings.axisY * e.precess);
+      if (settings.axisZ > 0) e.normal = rotateAround(e.normal, 2, axisStep * settings.axisZ * e.precess);
+      e.normal = normalize(e.normal);
+
+      /* Forward flight: outer electrons are dragged further behind, and the
+       * lag itself is smoothed so the vortex forms instead of snapping. */
+      const targetLag = settings.forward * (0.16 + 0.84 * e.r);
+      e.lag += (targetLag - e.lag) * (1 - Math.exp(-dt * 2.4));
+
+      /* Vortex strength narrows the funnel: a squeeze narrows every ring,
+       * while a small flare widens the rings that trail furthest, so the
+       * swarm reads as a trumpet with a tight neck at the nucleus. */
+      const vortex = settings.vortex * clamp(settings.forward * 2.5, 0, 1);
+      const flare = 1 + vortex * 1.4 * e.lag * e.lag;
+      const squeeze = 1 - vortex * 0.55;
+      const targetRadius = Math.max(0.03, e.r * flare * squeeze);
+
+      /* Easing the radius keeps a slider drag from kinking the trail, which is
+       * recorded from wherever the electron actually was. */
+      e.radius += (targetRadius - e.radius) * (1 - Math.exp(-dt * 6));
+      const radius = e.radius;
+      e.center = [0, 0, e.lag * MAX_LAG];
+
+      const basis = planeBasis(e.normal);
+      const theta = e.phase + e.lag * 1.8 * e.dir;   // helical twist behind the nucleus
+      const cos = Math.cos(theta);
+      const sin = Math.sin(theta);
+
+      e.pos = [
+        radius * (basis[0] * cos + basis[3] * sin),
+        radius * (basis[1] * cos + basis[4] * sin),
+        radius * (basis[2] * cos + basis[5] * sin) + e.center[2],
+      ];
+
+      /* Tracer trimmed by swept arc angle, so every electron keeps the same
+       * fraction of its orbit no matter how fast it moves. */
+      if (trailLimit <= 0) {
+        e.trail.length = 0;
+        e.sweep = 0;
+        e.pending = 0;
+        continue;
+      }
+
+      /* Sample by swept angle rather than by frame, so a slow laptop and a
+       * 144 Hz monitor build the same polyline for the same arc. */
+      e.pending += Math.abs(omega) * dt;
+      if (e.pending >= TRAIL_STEP) {
+        e.trail.push({ x: e.pos[0], y: e.pos[1], z: e.pos[2], w: e.pending });
+        e.sweep += e.pending;
+        e.pending = 0;
+      }
+
+      while (
+        e.trail.length > 2
+        && (e.sweep > trailLimit || e.trail.length > MAX_TRAIL_POINTS)
+      ) {
+        e.sweep -= e.trail.shift().w;
+      }
+    }
+
+    /* Starfield drifts backwards as the nucleus flies forward. */
+    const flow = settings.forward * 4.2;
+    if (flow > 0) {
+      for (const star of stars) {
+        star.z += flow * dt;
+        if (star.z > 2.8) {
+          star.z -= 5.4;
+          star.x = rand(-3.4, 3.4);
+          star.y = rand(-2.4, 2.4);
+        }
+      }
+    }
+
+    /* Pointer parallax eases the camera toward its target angle. */
+    const ease = 1 - Math.exp(-dt * 3);
+    orbit.yaw = lerp(orbit.yaw, CAM.yaw + pointer.tx, ease);
+    orbit.pitch = lerp(orbit.pitch, CAM.pitch + pointer.ty, ease);
+  }
+  /* ---------------------------- drawing ------------------------------- */
+
+  function draw() {
+    /* The atom shrinks and drops a little as the vortex grows, so the
+     * trailing cone stays inside the visible area. */
+    view.px = view.pxBase * (0.72 + 0.28 * (1 - settings.forward));
+    view.cy = view.cyBase + view.pxBase * 0.3 * settings.forward;
+
+    prepareCamera();
+
+    ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = view.bg;
+    ctx.fillRect(0, 0, view.w, view.h);
+
+    drawStars();
+    drawAtom();
+  }
+
+  function drawStars() {
+    ctx.fillStyle = '#cfe4ff';
+    for (const star of stars) {
+      const p = project(star.x, star.y, star.z);
+      if (p.x < -40 || p.x > view.w + 40 || p.y < -40 || p.y > view.h + 40) continue;
+      const size = clamp(star.r * p.s, 0.4, 2.6);
+      ctx.globalAlpha = star.a * clamp(1 - (star.z + 2.6) / 9, 0.1, 1);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, size, 0, TAU);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawAtom() {
+    const count = electrons.length;
+    if (count === 0) {
+      drawNucleus();
+      return;
+    }
+
+    const shells = [];
+    const bodies = [];
+
+    for (let i = 0; i < count; i++) {
+      const e = electrons[i];
+      e.hue = hueFor(i, count);
+      shells.push({ e, c: project(e.center[0], e.center[1], e.center[2]) });
+      bodies.push({ e, p: project(e.pos[0], e.pos[1], e.pos[2]) });
+    }
+
+    shells.sort((a, b) => b.c.z - a.c.z);   // farthest first
+    bodies.sort((a, b) => b.p.z - a.p.z);
+
+    if (settings.shellOpacity > 0) {
+      for (const item of shells) drawShell(item.e, item.c);
+    }
+    for (const item of bodies) drawTrail(item.e);
+    for (const item of bodies) drawElectron(item.p, item.e.hue);
+
+    drawNucleus();
+  }
+
+  /**
+   * Shell spheres are baked into small sprites and tinted by drawImage's
+   * globalAlpha, which keeps 20 overlapping spheres cheap to draw.
+   */
+  const shellSprites = new Map();
+
+  function shellSprite(hue) {
+    const key = Math.round(hue / 6) * 6;
+    const cached = shellSprites.get(key);
+    if (cached) return cached;
+
+    const size = 256;
+    const sprite = document.createElement('canvas');
+    sprite.width = size;
+    sprite.height = size;
+
+    const g = sprite.getContext('2d');
+    const r = size / 2;
+    const fill = g.createRadialGradient(r, r, r * 0.08, r, r, r);
+    fill.addColorStop(0, `hsla(${key}, 92%, 68%, 0.02)`);
+    fill.addColorStop(0.75, `hsla(${key}, 92%, 68%, 0.04)`);
+    fill.addColorStop(0.94, `hsla(${key}, 92%, 72%, 0.62)`);
+    fill.addColorStop(1, `hsla(${key}, 92%, 72%, 0)`);
+    g.fillStyle = fill;
+    g.fillRect(0, 0, size, size);
+
+    g.strokeStyle = `hsla(${key}, 92%, 78%, 0.5)`;
+    g.lineWidth = 1;
+    g.beginPath();
+    g.arc(r, r, r * 0.985, 0, TAU);
+    g.stroke();
+
+    if (shellSprites.size > 48) shellSprites.clear();
+    shellSprites.set(key, sprite);
+    return sprite;
+  }
+
+  /** A translucent sphere plus its equator guide, one per electron radius. */
+  function drawShell(e, c) {
+    const radius = e.radius * view.px * c.s;
+    if (radius < 1) return;
+
+    const count = Math.max(1, electrons.length);
+    /* Fainter per shell as the count grows, so 20 nested spheres stay readable. */
+    const alpha = clamp((settings.shellOpacity / 100) * 2 / Math.sqrt(count), 0, 1);
+    const hue = e.hue;
+
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(shellSprite(hue), c.x - radius, c.y - radius, radius * 2, radius * 2);
+    ctx.globalAlpha = 1;
+
+    /* Equator guide, squashed to match the camera tilt. */
+    const squash = clamp(Math.sin(orbit.pitch), 0.12, 1);
+    ctx.strokeStyle = `hsla(${hue}, 92%, 78%, ${alpha * 0.55})`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(c.x, c.y, radius, radius * squash, 0, 0, TAU);
+    ctx.stroke();
+  }
+
+  /** Fading polyline of the electron's recent arc, drawn additively. */
+  function drawTrail(e) {
+    const trail = e.trail;
+    const count = trail.length;
+    if (count < 2) return;
+
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = `hsl(${e.hue}, 96%, 70%)`;
+
+    let prev = project(trail[0].x, trail[0].y, trail[0].z);
+
+    for (let k = 1; k < count; k++) {
+      const point = trail[k];
+      const cur = project(point.x, point.y, point.z);
+      const offScreen = cur.x < -60 || cur.x > view.w + 60 || cur.y < -60 || cur.y > view.h + 60;
+      if (!offScreen && Math.abs(cur.x - prev.x) + Math.abs(cur.y - prev.y) > 0.2) {
+        const age = k / count;
+        /* globalAlpha is far cheaper than rebuilding an hsla() per segment. */
+        ctx.globalAlpha = age * age * 0.95;
+        ctx.lineWidth = 0.7 + age * 2.4;
+        ctx.beginPath();
+        ctx.moveTo(prev.x, prev.y);
+        ctx.lineTo(cur.x, cur.y);
+        ctx.stroke();
+      }
+      prev = cur;
+    }
+
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  function drawElectron(p, hue) {
+    const size = clamp(1.6 + 2.4 * p.s, 1.6, 4.6);
+
+    ctx.globalCompositeOperation = 'lighter';
+    const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, size * 5.5);
+    glow.addColorStop(0, `hsla(${hue}, 100%, 88%, 0.95)`);
+    glow.addColorStop(0.22, `hsla(${hue}, 98%, 70%, 0.42)`);
+    glow.addColorStop(1, `hsla(${hue}, 98%, 62%, 0)`);
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, size * 5.5, 0, TAU);
+    ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+
+    ctx.fillStyle = `hsl(${hue}, 100%, 90%)`;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, size, 0, TAU);
+    ctx.fill();
+  }
+  /** Proton + neutron, with a halo in the pad colour. */
+  function drawNucleus() {
+    const alpha = settings.nucleusOpacity / 100;
+    if (alpha <= 0) return;
+
+    const c = project(0, 0, 0);
+    const radius = Math.max(4, view.px * 0.085 * settings.nucleusSize) * c.s;
+    const hue = settings.nucleusHue;
+    const light = settings.nucleusLight;
+
+    ctx.globalCompositeOperation = 'lighter';
+    const halo = ctx.createRadialGradient(c.x, c.y, radius * 0.4, c.x, c.y, radius * 4.2);
+    halo.addColorStop(0, `hsla(${hue}, 92%, ${clamp(light + 6, 0, 92)}%, ${0.3 * alpha})`);
+    halo.addColorStop(0.35, `hsla(${hue}, 92%, ${light}%, ${0.12 * alpha})`);
+    halo.addColorStop(1, `hsla(${hue}, 92%, ${light}%, 0)`);
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, radius * 4.2, 0, TAU);
+    ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+
+    /* The pair orbits its shared centre of mass. */
+    const wobble = state.time * 1.6;
+    const sep = radius * 0.58;
+    const ox = Math.cos(wobble) * sep;
+    const oy = Math.sin(wobble) * sep * 0.55;
+
+    drawNucleon(c.x - ox, c.y - oy, radius * 0.92, (hue + 32) % 360, clamp(light - 6, 20, 80), alpha * 0.95);
+    drawNucleon(c.x + ox, c.y + oy, radius, hue, light, alpha);
+  }
+
+  function drawNucleon(x, y, radius, hue, light, alpha) {
+    const fill = ctx.createRadialGradient(
+      x - radius * 0.3, y - radius * 0.35, radius * 0.1,
+      x, y, radius,
+    );
+    fill.addColorStop(0, `hsla(${hue}, 96%, ${clamp(light + 26, 0, 96)}%, ${alpha})`);
+    fill.addColorStop(0.55, `hsla(${hue}, 92%, ${light}%, ${alpha})`);
+    fill.addColorStop(1, `hsla(${hue}, 86%, ${clamp(light - 24, 8, 70)}%, ${alpha})`);
+
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, TAU);
+    ctx.fill();
+
+    ctx.strokeStyle = `hsla(${hue}, 100%, ${clamp(light + 30, 0, 96)}%, ${alpha * 0.55})`;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+  /* ------------------------- nucleus colour pad ------------------------ */
+
+  const pad = document.getElementById('pad');
+  const padCtx = pad.getContext('2d');
+  const padState = { w: 0, h: 0, dpr: 1 };
+
+  function hslToRgb(h, s, l) {
+    const hue = (((h % 360) + 360) % 360) / 360;
+    const sat = s / 100;
+    const lit = l / 100;
+    if (sat === 0) {
+      const grey = Math.round(lit * 255);
+      return [grey, grey, grey];
+    }
+
+    const q = lit < 0.5 ? lit * (1 + sat) : lit + sat - lit * sat;
+    const p = 2 * lit - q;
+    const channel = (t) => {
+      let tt = t;
+      if (tt < 0) tt += 1;
+      if (tt > 1) tt -= 1;
+      if (tt < 1 / 6) return p + (q - p) * 6 * tt;
+      if (tt < 1 / 2) return q;
+      if (tt < 2 / 3) return p + (q - p) * (2 / 3 - tt) * 6;
+      return p;
+    };
+
+    return [
+      Math.round(channel(hue + 1 / 3) * 255),
+      Math.round(channel(hue) * 255),
+      Math.round(channel(hue - 1 / 3) * 255),
+    ];
+  }
+
+  function updatePadMeta() {
+    const [r, g, b] = hslToRgb(settings.nucleusHue, 88, settings.nucleusLight);
+    const hex = `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('').toUpperCase()}`;
+    document.getElementById('nucleusHex').textContent = hex;
+    document.getElementById('nucleusRgb').textContent = `rgb(${r}, ${g}, ${b})`;
+    document.getElementById('swatch').style.background = hex;
+  }
+
+  function sizePad() {
+    const rect = pad.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const resized = padState.w !== rect.width || padState.h !== rect.height || padState.dpr !== dpr;
+    if (resized) {
+      padState.w = rect.width;
+      padState.h = rect.height;
+      padState.dpr = dpr;
+      pad.width = Math.max(1, Math.round(rect.width * dpr));
+      pad.height = Math.max(1, Math.round(rect.height * dpr));
+    }
+    return resized;
+  }
+
+  /** Hue across, lightness down — the pad is the nucleus colour picker. */
+  function drawPad() {
+    sizePad();
+    const { w, h } = padState;
+    if (w < 2 || h < 2) return;
+
+    padCtx.setTransform(padState.dpr, 0, 0, padState.dpr, 0, 0);
+    padCtx.clearRect(0, 0, w, h);
+
+    const across = padCtx.createLinearGradient(0, 0, w, 0);
+    for (let i = 0; i <= 12; i++) {
+      across.addColorStop(i / 12, `hsl(${(i / 12) * 360}, 88%, 55%)`);
+    }
+    padCtx.fillStyle = across;
+    padCtx.fillRect(0, 0, w, h);
+
+    const down = padCtx.createLinearGradient(0, 0, 0, h);
+    down.addColorStop(0, 'rgba(255, 255, 255, 0.9)');
+    down.addColorStop(0.4, 'rgba(255, 255, 255, 0)');
+    down.addColorStop(0.62, 'rgba(0, 0, 0, 0.1)');
+    down.addColorStop(1, 'rgba(0, 0, 0, 0.88)');
+    padCtx.fillStyle = down;
+    padCtx.fillRect(0, 0, w, h);
+
+    const kx = clamp((settings.nucleusHue / 360) * w, 8, w - 8);
+    const ky = clamp((1 - (settings.nucleusLight - LIGHT_MIN) / (LIGHT_MAX - LIGHT_MIN)) * h, 8, h - 8);
+
+    padCtx.beginPath();
+    padCtx.arc(kx, ky, 7, 0, TAU);
+    padCtx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+    padCtx.lineWidth = 2;
+    padCtx.stroke();
+
+    padCtx.beginPath();
+    padCtx.arc(kx, ky, 3.2, 0, TAU);
+    padCtx.fillStyle = `hsl(${settings.nucleusHue}, 88%, ${settings.nucleusLight}%)`;
+    padCtx.fill();
+  }
+
+  function padPick(ev) {
+    const rect = pad.getBoundingClientRect();
+    const x = clamp(ev.clientX - rect.left, 0, rect.width);
+    const y = clamp(ev.clientY - rect.top, 0, rect.height);
+    settings.nucleusHue = (x / rect.width) * 360;
+    settings.nucleusLight = LIGHT_MAX - (y / rect.height) * (LIGHT_MAX - LIGHT_MIN);
+    updatePadMeta();
+    drawPad();
+  }
+  /* ------------------------------ controls ----------------------------- */
+
+  const modeBtn = document.getElementById('mode');
+  const randomBtn = document.getElementById('randomize');
+  const pauseBtn = document.getElementById('pause');
+
+  const pct = (v) => `${Math.round(v)}%`;
+
+  const rangeBindings = [
+    { id: 'electrons', key: 'electrons', fmt: (v) => String(Math.round(v)), rebuild: true },
+    { id: 'tracer', key: 'tracer', fmt: (v) => `${Math.round(v)}°` },
+    { id: 'speed', key: 'speed', fmt: (v) => `×${Number(v).toFixed(2)}` },
+    { id: 'axisX', key: 'axisX', fmt: pct, scale: 0.01 },
+    { id: 'axisY', key: 'axisY', fmt: pct, scale: 0.01 },
+    { id: 'axisZ', key: 'axisZ', fmt: pct, scale: 0.01 },
+    { id: 'hueShift', key: 'hueShift', fmt: (v) => `${Math.round(v)}°` },
+    { id: 'shellOpacity', key: 'shellOpacity', fmt: pct },
+    { id: 'nucleusOpacity', key: 'nucleusOpacity', fmt: pct },
+    { id: 'nucleusSize', key: 'nucleusSize', fmt: (v) => `×${Number(v).toFixed(2)}` },
+    { id: 'forward', key: 'forward', fmt: pct, scale: 0.01 },
+    { id: 'vortex', key: 'vortex', fmt: pct, scale: 0.01 },
+  ];
+
+  function bindRanges() {
+    for (const binding of rangeBindings) {
+      const input = document.getElementById(binding.id);
+      const output = document.getElementById(`${binding.id}Out`);
+
+      const apply = () => {
+        const raw = Number(input.value);
+        settings[binding.key] = binding.scale ? raw * binding.scale : raw;
+        if (binding.key === 'electrons') settings.electrons = Math.round(raw);
+        if (output) output.textContent = binding.fmt(raw);
+        if (binding.rebuild) buildElectrons();
+      };
+
+      input.addEventListener('input', apply);
+      apply();                      // seed settings from the markup
+    }
+  }
+
+  function syncMode() {
+    modeBtn.setAttribute('aria-pressed', settings.multi ? 'true' : 'false');
+    modeBtn.textContent = settings.multi ? 'Multi colour' : 'Single colour';
+  }
+
+  /** Momentary button: rolls a new base hue for the electron palette. */
+  function randomizeColours() {
+    settings.baseHue = Math.floor(Math.random() * 360);
+    randomBtn.classList.remove('flash');
+    void randomBtn.offsetWidth;      // restart the CSS animation
+    randomBtn.classList.add('flash');
+  }
+
+  function togglePause() {
+    state.paused = !state.paused;
+    pauseBtn.setAttribute('aria-pressed', state.paused ? 'true' : 'false');
+    pauseBtn.textContent = state.paused ? 'Play' : 'Pause';
+  }
+
+  function bindControls() {
+    modeBtn.addEventListener('click', () => {
+      settings.multi = !settings.multi;
+      syncMode();
+    });
+    randomBtn.addEventListener('click', randomizeColours);
+    pauseBtn.addEventListener('click', togglePause);
+
+    pad.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
+      pad.setPointerCapture(ev.pointerId);
+      padPick(ev);
+    });
+    pad.addEventListener('pointermove', (ev) => {
+      if (pad.hasPointerCapture(ev.pointerId)) padPick(ev);
+    });
+    pad.addEventListener('pointerup', (ev) => {
+      if (pad.hasPointerCapture(ev.pointerId)) pad.releasePointerCapture(ev.pointerId);
+    });
+
+    /* Arrow keys make the pad usable without a pointer. */
+    pad.addEventListener('keydown', (ev) => {
+      const step = ev.shiftKey ? 12 : 3;
+      let handled = true;
+
+      if (ev.key === 'ArrowLeft') settings.nucleusHue = (settings.nucleusHue - step + 360) % 360;
+      else if (ev.key === 'ArrowRight') settings.nucleusHue = (settings.nucleusHue + step) % 360;
+      else if (ev.key === 'ArrowUp') settings.nucleusLight = clamp(settings.nucleusLight + step * 0.6, LIGHT_MIN, LIGHT_MAX);
+      else if (ev.key === 'ArrowDown') settings.nucleusLight = clamp(settings.nucleusLight - step * 0.6, LIGHT_MIN, LIGHT_MAX);
+      else handled = false;
+
+      if (handled) {
+        ev.preventDefault();
+        updatePadMeta();
+        drawPad();
+      }
+    });
+
+    window.addEventListener('keydown', (ev) => {
+      const el = ev.target;
+      const typing = el instanceof HTMLElement
+        && (el.isContentEditable || ['INPUT', 'BUTTON', 'TEXTAREA', 'SELECT', 'CANVAS'].includes(el.tagName));
+      if (typing) return;
+
+      if (ev.code === 'Space') {
+        ev.preventDefault();
+        togglePause();
+      } else if (ev.key === 'r' || ev.key === 'R') {
+        randomizeColours();
+      }
+    });
+
+    canvas.addEventListener('pointermove', (ev) => {
+      pointer.tx = (ev.clientX / Math.max(1, window.innerWidth) - 0.5) * 0.16;
+      pointer.ty = (ev.clientY / Math.max(1, window.innerHeight) - 0.5) * 0.1;
+    });
+
+    window.addEventListener('resize', () => {
+      layout();
+      drawPad();
+    });
+
+    if ('ResizeObserver' in window) {
+      new ResizeObserver(() => {
+        layout();
+        drawPad();
+      }).observe(panel);
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      lastFrame = 0;                 // drop the elapsed time of a hidden tab
+    });
+  }
+  /* ------------------------------- loop -------------------------------- */
+
+  let lastFrame = 0;
+
+  function tick(now) {
+    if (!lastFrame) lastFrame = now;
+    if (!state.fpsAt) state.fpsAt = now;
+
+    /* Clamp dt so a background tab cannot teleport every electron. */
+    const dt = clamp((now - lastFrame) / 1000, 0.0001, 0.05);
+    lastFrame = now;
+
+    if (!state.paused) {
+      state.time += dt;
+      update(dt);
+    }
+
+    draw();
+
+    state.frames += 1;
+    if (now - state.fpsAt >= 500) {
+      state.fps = Math.round((state.frames * 1000) / (now - state.fpsAt));
+      stats.textContent = `${state.fps} fps · ${electrons.length} electron${electrons.length === 1 ? '' : 's'}`;
+      state.frames = 0;
+      state.fpsAt = now;
+    }
+
+    requestAnimationFrame(tick);
+  }
+
+  function init() {
+    bindRanges();          // seeds settings from the markup, builds electrons
+    syncMode();
+    initStars();
+    bindControls();
+
+    if (reduceMotion) {
+      for (const [id, value] of [['speed', '0.35'], ['forward', '0']]) {
+        const input = document.getElementById(id);
+        input.value = value;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    }
+
+    layout();
+    drawPad();
+    updatePadMeta();
+    requestAnimationFrame(tick);
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
+

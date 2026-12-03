@@ -1,0 +1,1408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Hex Surface 01 — physics-driven honeycomb</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --ink: #e9f6ff;
+    --muted: #8aa6c4;
+    --accent: #57e6ff;
+    --accent-2: #b37bff;
+    --panel-bg: rgba(8, 15, 26, 0.8);
+    --line: rgba(120, 180, 220, 0.16);
+    --radius: 16px;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body { height: 100%; }
+
+  body {
+    margin: 0;
+    overflow: hidden;
+    font: 13px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--ink);
+    background: radial-gradient(circle at 58% 42%, #0a1a2a 0%, #050b14 58%, #02050a 100%);
+  }
+
+  #scene {
+    position: fixed;
+    inset: 0;
+    display: block;
+    touch-action: none;
+    cursor: crosshair;
+  }
+
+  .panel {
+    position: fixed;
+    left: 16px;
+    top: 16px;
+    bottom: 16px;
+    width: 336px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 14px 12px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--panel-bg);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    backdrop-filter: blur(16px) saturate(120%);
+    box-shadow: 0 18px 50px rgba(1, 5, 12, 0.65);
+    scrollbar-width: thin;
+    scrollbar-color: rgba(120, 180, 220, 0.35) transparent;
+  }
+
+  .panel::-webkit-scrollbar { width: 8px; }
+  .panel::-webkit-scrollbar-thumb {
+    background: rgba(120, 180, 220, 0.3);
+    border-radius: 99px;
+  }
+
+  .panel h1 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 650;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .panel .sub {
+    margin: 3px 0 0;
+    color: var(--muted);
+    font-size: 11.5px;
+  }
+
+  .section {
+    display: grid;
+    gap: 7px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+  }
+
+  .section h2 {
+    margin: 0;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 2px 8px;
+  }
+
+  .row .label { font-size: 12px; }
+
+  .row output {
+    font-variant-numeric: tabular-nums;
+    font-size: 11.5px;
+    color: var(--accent);
+  }
+
+  .row input[type="range"] { grid-column: 1 / -1; }
+
+  input[type="range"] {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    height: 16px;
+    margin: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, rgba(87, 230, 255, 0.55), rgba(179, 123, 255, 0.5));
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    margin-top: -5px;
+    border-radius: 50%;
+    background: #e6faff;
+    border: 1px solid rgba(87, 230, 255, 0.9);
+    box-shadow: 0 0 10px rgba(87, 230, 255, 0.55);
+  }
+
+  input[type="range"]::-moz-range-track {
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, rgba(87, 230, 255, 0.55), rgba(179, 123, 255, 0.5));
+  }
+
+  input[type="range"]::-moz-range-thumb {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: #e6faff;
+    border: 1px solid rgba(87, 230, 255, 0.9);
+    box-shadow: 0 0 10px rgba(87, 230, 255, 0.55);
+  }
+
+  .buttons { display: flex; gap: 8px; }
+
+  .btn {
+    flex: 1;
+    padding: 8px 10px;
+    border-radius: 9px;
+    border: 1px solid rgba(120, 180, 220, 0.24);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--ink);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 550;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+  }
+
+  .btn:hover {
+    background: rgba(87, 230, 255, 0.14);
+    border-color: rgba(87, 230, 255, 0.45);
+  }
+
+  .btn:active { transform: translateY(1px); }
+
+  .btn[aria-pressed="true"] {
+    background: rgba(87, 230, 255, 0.2);
+    border-color: rgba(87, 230, 255, 0.6);
+    box-shadow: inset 0 0 12px rgba(87, 230, 255, 0.18);
+  }
+
+  .btn.flash { animation: btn-flash 0.45s ease-out; }
+
+  @keyframes btn-flash {
+    from { background: rgba(179, 123, 255, 0.5); }
+    to { background: rgba(255, 255, 255, 0.04); }
+  }
+
+  .btn:focus-visible,
+  .pad:focus-visible,
+  input[type="range"]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .pad {
+    display: block;
+    width: 100%;
+    height: 64px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    cursor: crosshair;
+    touch-action: none;
+  }
+
+  .pad-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .swatch {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    background: #57e6ff;
+  }
+
+  .pad-meta .hex { color: var(--ink); }
+  .pad-meta .rgb { margin-left: auto; }
+
+  .footer {
+    position: sticky;
+    bottom: -12px;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 2px;
+    padding: 8px 0 2px;
+    border-top: 1px solid var(--line);
+    background: rgba(8, 15, 26, 0.96);
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .footer .stats { font-variant-numeric: tabular-nums; }
+  .footer .btn { flex: 0 0 auto; padding: 6px 12px; }
+
+  .hint {
+    margin: 0;
+    font-size: 10.5px;
+    color: rgba(138, 166, 196, 0.75);
+  }
+
+  @media (max-width: 959px) {
+    .panel {
+      left: 10px;
+      right: 10px;
+      top: auto;
+      bottom: 10px;
+      width: auto;
+      max-height: 48vh;
+      gap: 12px;
+      padding: 14px;
+      border-radius: 14px;
+    }
+
+    .panel h1 { font-size: 13.5px; }
+    .section { gap: 7px; padding-top: 10px; }
+    .pad { height: 62px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="Animated futuristic city of hexagonal pillars whose glowing tops are driven by a spring lattice and ripple under the pointer"></canvas>
+
+<aside class="panel" id="panel" aria-label="Honeycomb surface controls">
+  <header>
+    <h1>Hex Surface 01</h1>
+    <p class="sub">spring lattice hex pillars · pointer ripples</p>
+  </header>
+
+  <section class="section">
+    <h2>Surface</h2>
+    <label class="row" for="gridRadius">
+      <span class="label">Grid radius</span>
+      <output id="gridRadiusOut" for="gridRadius">10</output>
+      <input id="gridRadius" type="range" min="8" max="18" step="1" value="10">
+    </label>
+    <label class="row" for="pillars">
+      <span class="label">Pillar height</span>
+      <output id="pillarsOut" for="pillars">70%</output>
+      <input id="pillars" type="range" min="0" max="100" step="1" value="70">
+    </label>
+    <label class="row" for="height">
+      <span class="label">Wave height</span>
+      <output id="heightOut" for="height">×1.80</output>
+      <input id="height" type="range" min="0.2" max="2.5" step="0.05" value="1.8">
+    </label>
+    <label class="row" for="tilt">
+      <span class="label">Camera tilt</span>
+      <output id="tiltOut" for="tilt">30%</output>
+      <input id="tilt" type="range" min="25" max="100" step="1" value="30">
+    </label>
+    <label class="row" for="zoom">
+      <span class="label">Zoom</span>
+      <output id="zoomOut" for="zoom">170%</output>
+      <input id="zoom" type="range" min="60" max="200" step="1" value="170">
+    </label>
+    <label class="row" for="drift">
+      <span class="label">Camera drift</span>
+      <output id="driftOut" for="drift">18%</output>
+      <input id="drift" type="range" min="0" max="100" step="1" value="18">
+    </label>
+  </section>
+
+  <section class="section">
+    <h2>Physics</h2>
+    <label class="row" for="spring">
+      <span class="label">Spring tension</span>
+      <output id="springOut" for="spring">22%</output>
+      <input id="spring" type="range" min="0" max="100" step="1" value="22">
+    </label>
+    <label class="row" for="damping">
+      <span class="label">Damping</span>
+      <output id="dampingOut" for="damping">6%</output>
+      <input id="damping" type="range" min="0" max="100" step="1" value="6">
+    </label>
+    <label class="row" for="coupling">
+      <span class="label">Neighbour coupling</span>
+      <output id="couplingOut" for="coupling">55%</output>
+      <input id="coupling" type="range" min="0" max="100" step="1" value="55">
+    </label>
+    <label class="row" for="push">
+      <span class="label">Push strength</span>
+      <output id="pushOut" for="push">70%</output>
+      <input id="push" type="range" min="0" max="100" step="1" value="70">
+    </label>
+    <label class="row" for="waves">
+      <span class="label">Auto waves</span>
+      <output id="wavesOut" for="waves">60%</output>
+      <input id="waves" type="range" min="0" max="100" step="1" value="60">
+    </label>
+  </section>
+
+  <section class="section">
+    <h2>Colour</h2>
+    <div class="section">
+      <span class="label">Palette · drag the pad</span>
+      <canvas id="pad" class="pad" width="304" height="78" tabindex="0"
+              aria-label="Palette pad: horizontal axis sets hue, vertical axis sets edge lightness"></canvas>
+      <div class="pad-meta">
+        <span class="swatch" id="swatch"></span>
+        <span class="hex" id="paletteHex">#57E6FF</span>
+        <span class="rgb" id="paletteRgb">rgb(87, 230, 255)</span>
+      </div>
+    </div>
+    <label class="row" for="glow">
+      <span class="label">Edge glow</span>
+      <output id="glowOut" for="glow">75%</output>
+      <input id="glow" type="range" min="0" max="100" step="1" value="75">
+    </label>
+    <div class="buttons">
+      <button id="mode" class="btn" type="button" aria-pressed="true">Duotone</button>
+      <button id="randomize" class="btn" type="button">Randomise</button>
+    </div>
+  </section>
+
+  <p class="hint">Move to stir · press &amp; drag to push · space = pause · R = randomise</p>
+  <footer class="footer">
+    <span class="stats" id="stats">— fps</span>
+    <button id="pause" class="btn" type="button" aria-pressed="false">Pause</button>
+  </footer>
+</aside>
+<script>
+(() => {
+  'use strict';
+
+  /* ---------------------------------------------------------------------
+   * Hex Surface 01 — a physics-driven city of hexagonal pillars.
+   *
+   * Every pillar owns a displacement h and velocity v and obeys a damped
+   * spring:
+   *
+   *     v' = -k * h - c * v + coupling * SUM(neighbour.h - h)
+   *
+   * The neighbour term is the discrete Laplacian, so an impulse spreads
+   * outward as a wave, while the spring pulls every pillar home. The
+   * integration is semi-implicit and split into fixed 1/120 s steps, which
+   * keeps the lattice stable at every slider setting.
+   *
+   * A deterministic skyline gives each pillar a base height; the physics
+   * then animates it. Rendering projects the lattice through a perspective
+   * camera, paints the camera-facing side walls, and finally the emissive
+   * top face, so each column reads as a real extruded prism.
+   * ------------------------------------------------------------------- */
+
+  const TAU = Math.PI * 2;
+  const SQRT3 = Math.sqrt(3);
+  const HEX_RADIUS = 0.87;        // plate radius; the inset leaves visible seams
+  const MAX_HEIGHT = 1.8;         // world-unit clamp, also a safety net
+  const MAX_STEPS = 5;            // fixed physics steps per rendered frame
+  const FIXED_STEP = 1 / 120;
+  const LIGHT_MIN = 30;           // palette pad lightness range
+  const LIGHT_MAX = 82;
+  const NEIGHBOURS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
+
+  const CORNERS = Array.from({ length: 6 }, (_, i) => {
+    const angle = (Math.PI / 3) * i + Math.PI / 6;
+    return { x: Math.cos(angle) * HEX_RADIUS, z: Math.sin(angle) * HEX_RADIUS };
+  });
+
+  /* Ground-plane normals and faux directional light for the six side faces. */
+  const EDGE_NORMALS = Array.from({ length: 6 }, (_, k) => {
+    const angle = (Math.PI / 3) * k + Math.PI / 3;
+    return { x: Math.cos(angle), z: Math.sin(angle) };
+  });
+  const EDGE_LIGHT = EDGE_NORMALS.map(
+    (n) => 0.5 + 0.5 * (n.x * -0.85 + n.z * -0.525),
+  );
+
+  const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const canvas = document.getElementById('scene');
+  const ctx = canvas.getContext('2d');
+  const panel = document.getElementById('panel');
+  const stats = document.getElementById('stats');
+
+  /* Values are replaced by the markup's sliders during init(), so the
+   * document is the single source of truth for the starting state. */
+  const settings = {
+    gridRadius: 10,
+    height: 1.8,
+    pillars: 70,
+    tilt: 30,
+    zoom: 170,
+    drift: 18,
+    spring: 22,
+    damping: 6,
+    coupling: 55,
+    push: 70,
+    waves: 60,
+    paletteHue: 190,
+    paletteLight: 66,
+    duotone: true,
+    glow: 75,
+  };
+
+  const state = {
+    time: 0,
+    paused: false,
+    frames: 0,
+    fps: 0,
+    fpsAt: 0,
+    physAcc: 0,
+    detail: 1,
+    slowFor: 0,
+  };
+
+  /* Camera orbits the lattice centre; the pointer adds a small parallax. */
+  const CAM = { yaw: 0.34, dist: 30 };
+  const orbit = { yaw: CAM.yaw, pitch: 0.68 };
+  const pointer = { nx: 0, ny: 0, cell: -1, active: false, down: false };
+
+  const view = {
+    dpr: 1,
+    w: 0,
+    h: 0,
+    cx: 0,
+    cy: 0,
+    fit: 1000,
+    focal: 1000,
+    clipLeft: 0,
+    clipBottom: 0,
+    vignette: null,
+  };
+
+  const cam = {
+    px: 0, py: 0, pz: 0,
+    fx: 0, fy: 0, fz: 0,
+    rx: 0, ry: 0, rz: 0,
+    ux: 0, uy: 0, uz: 0,
+  };
+
+  const proj = { x: 0, y: 0, depth: 0, scale: 1, visible: false };
+  const projBase = { x: 0, y: 0, depth: 0, scale: 1, visible: false };
+
+  let cells = [];
+  let order = [];
+
+  const emitters = [
+    { phase: 0.4, speed: 0.42, orbit: 0.66, timer: 0.7 },
+    { phase: 2.6, speed: -0.31, orbit: 0.52, timer: 1.5 },
+    { phase: 4.4, speed: 0.27, orbit: 0.78, timer: 2.3 },
+  ];
+
+  /* --------------------------- lattice --------------------------------- */
+
+  function buildGrid() {
+    const radius = clamp(Math.round(settings.gridRadius), 8, 18);
+    const map = new Map();
+    const next = [];
+
+    for (let q = -radius; q <= radius; q++) {
+      const from = Math.max(-radius, -q - radius);
+      const to = Math.min(radius, -q + radius);
+
+      for (let r = from; r <= to; r++) {
+        const index = next.length;
+        const x = SQRT3 * (q + r / 2);
+        const z = 1.5 * r;
+
+        /* Deterministic skyline: a low-frequency cluster plus a hashed spike
+         * per plate, so the city never changes when it is rebuilt. */
+        const hash = Math.sin(q * 127.1 + r * 311.7) * 43758.5453;
+        const spike = hash - Math.floor(hash);
+        const cluster = 0.5 + 0.5 * Math.sin(x * 0.21 + z * 0.16 + 1.1);
+
+        next.push({
+          q,
+          r,
+          x,
+          z,
+          base: 0.15 + 0.85 * (0.35 * cluster + 0.65 * spike),
+          tone: 0.55 + spike * 0.65,
+          h: 0,
+          v: 0,
+          n1: [],
+          ring2: [],
+          topPts: Array.from({ length: 6 }, () => ({ x: 0, y: 0, visible: false })),
+          basePts: Array.from({ length: 6 }, () => ({ x: 0, y: 0, visible: false })),
+          sx: 0,
+          sy: 0,
+          sr: 0,
+          depth: 0,
+        });
+        map.set(`${q},${r}`, index);
+      }
+    }
+
+    for (let i = 0; i < next.length; i++) {
+      const cell = next[i];
+
+      for (const [dq, dr] of NEIGHBOURS) {
+        const neighbour = map.get(`${cell.q + dq},${cell.r + dr}`);
+        if (neighbour !== undefined) cell.n1.push(neighbour);
+      }
+
+      const ring2 = new Set();
+      for (const n of cell.n1) {
+        for (const m of next[n].n1) {
+          if (m !== i && !cell.n1.includes(m)) ring2.add(m);
+        }
+      }
+      cell.ring2 = [...ring2];
+    }
+
+    cells = next;
+    order = [];
+    pointer.cell = -1;
+    state.detail = 1;
+    state.slowFor = 0;
+
+    /* Seed the surface with a few gentle swells so it opens in motion. */
+    const reach = SQRT3 * radius;
+    pulseWorld(0, 0, 3.4, 2.1, next);
+    pulseWorld(-reach * 0.55, reach * 0.35, 2.2, 2.0, next);
+    pulseWorld(reach * 0.6, -reach * 0.4, 2.2, 2.0, next);
+  }
+
+  /** Kick a region: smooth Gaussian falloff around (x, z) in world units. */
+  function pulseWorld(x, z, strength, spread = 2, list = cells) {
+    if (!list.length) return;
+    const sigma = 2 * spread * spread;
+
+    for (const cell of list) {
+      const dx = cell.x - x;
+      const dz = cell.z - z;
+      const falloff = Math.exp(-(dx * dx + dz * dz) / sigma);
+      if (falloff > 0.01) cell.v += strength * falloff;
+    }
+  }
+
+  /** Same impulse addressed by lattice index (used by pointer picking). */
+  function pushCell(index, strength) {
+    const cell = cells[index];
+    if (!cell) return;
+
+    cell.v += strength;
+    for (const n of cell.n1) cells[n].v += strength * 0.58;
+    for (const n of cell.ring2) cells[n].v += strength * 0.24;
+  }
+
+  /** Nearest projected plate to a pointer position, or -1 when out of reach. */
+  function pickCell(sx, sy) {
+    let best = -1;
+    let bestD = Infinity;
+
+    for (let i = 0; i < cells.length; i++) {
+      const cell = cells[i];
+      if (!cell.sr) continue;
+
+      const dx = cell.sx - sx;
+      const dy = cell.sy - sy;
+      const d = dx * dx + dy * dy;
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+
+    if (best < 0) return -1;
+    const reach = Math.max(18, cells[best].sr * 1.5);
+    return bestD <= reach * reach ? best : -1;
+  }
+
+  /* --------------------------- camera ---------------------------------- */
+
+  function prepareCamera() {
+    const distance = CAM.dist;
+    const targetY = 0.5 + (settings.pillars / 100) * 2.2;
+    const cp = Math.cos(orbit.pitch);
+    const sp = Math.sin(orbit.pitch);
+    const cy = Math.cos(orbit.yaw);
+    const sy = Math.sin(orbit.yaw);
+
+    /* Orbit a target above the ground so the skyline sits in frame. */
+    cam.px = sy * cp * distance;
+    cam.py = targetY + sp * distance;
+    cam.pz = cy * cp * distance;
+
+    const fx = -cam.px;
+    const fy = targetY - cam.py;
+    const fz = -cam.pz;
+    const fl = Math.hypot(fx, fy, fz) || 1;
+    cam.fx = fx / fl;
+    cam.fy = fy / fl;
+    cam.fz = fz / fl;
+
+    /* right = normalise(forward × worldUp); up = right × forward. */
+    const rl = Math.hypot(cam.fz, cam.fx) || 1;
+    cam.rx = -cam.fz / rl;
+    cam.ry = 0;
+    cam.rz = cam.fx / rl;
+
+    cam.ux = cam.ry * cam.fz - cam.rz * cam.fy;
+    cam.uy = cam.rz * cam.fx - cam.rx * cam.fz;
+    cam.uz = cam.rx * cam.fy - cam.ry * cam.fx;
+  }
+
+  /** Perspective projection into a reused point; false when behind the lens. */
+  function projectInto(x, y, z, out) {
+    const dx = x - cam.px;
+    const dy = y - cam.py;
+    const dz = z - cam.pz;
+
+    const depth = dx * cam.fx + dy * cam.fy + dz * cam.fz;
+    if (depth <= 1) {
+      out.visible = false;
+      return out;
+    }
+
+    const xc = dx * cam.rx + dy * cam.ry + dz * cam.rz;
+    const yc = dx * cam.ux + dy * cam.uy + dz * cam.uz;
+    const inv = view.focal / depth;
+
+    out.x = view.cx + xc * inv;
+    out.y = view.cy - yc * inv;
+    out.depth = depth;
+    out.scale = inv;
+    out.visible = true;
+    return out;
+  }
+
+  function layout() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+
+    view.dpr = dpr;
+    view.w = w;
+    view.h = h;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    canvas.style.width = `${w}px`;
+    canvas.style.height = `${h}px`;
+
+    const rect = panel.getBoundingClientRect();
+    const gap = 12;
+    const free = w >= 960
+      ? { x: rect.right + gap, y: 0, w: Math.max(160, w - rect.right - gap * 2), h }
+      : { x: 0, y: 0, w, h: Math.max(150, rect.top - gap) };
+
+    view.cx = free.x + free.w / 2;
+    view.cy = free.y + free.h * 0.53;
+    view.clipLeft = w >= 960 ? rect.right : 0;
+    view.clipBottom = w >= 960 ? h : rect.top;
+
+    /* Narrow screens need extra magnification before the finite lattice rim
+     * leaves the frame, otherwise the surface reads as a floating disc. */
+    const narrow = free.w < 640 ? 1.28 : 1;
+    view.fit = clamp(Math.min(free.w * 0.98, free.h * 1.7) * narrow, 260, 3000);
+
+    const vignette = ctx.createRadialGradient(
+      view.cx, view.cy, Math.min(free.w, free.h) * 0.1,
+      view.cx, view.cy, Math.max(w, h) * 0.8,
+    );
+    vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    vignette.addColorStop(0.55, 'rgba(2, 6, 12, 0.16)');
+    vignette.addColorStop(1, 'rgba(1, 3, 8, 0.84)');
+    view.vignette = vignette;
+  }
+
+  /* --------------------------- physics --------------------------------- */
+
+  function stepPhysics(dt) {
+    const spring = 4 + settings.spring * 0.8;
+    const damping = 0.25 + settings.damping * 0.14;
+    const coupling = settings.coupling * 0.4;
+
+    /* Velocities first (using the previous heights), then positions: this is
+     * semi-implicit Euler, which stays stable at the highest slider values. */
+    for (const cell of cells) {
+      let laplacian = 0;
+      for (const n of cell.n1) laplacian += cells[n].h - cell.h;
+      cell.v += (-spring * cell.h - damping * cell.v + coupling * laplacian) * dt;
+    }
+
+    for (const cell of cells) {
+      cell.h += cell.v * dt;
+
+      if (cell.h > MAX_HEIGHT) {
+        cell.h = MAX_HEIGHT;
+        cell.v *= -0.15;
+      } else if (cell.h < -MAX_HEIGHT) {
+        cell.h = -MAX_HEIGHT;
+        cell.v *= -0.15;
+      }
+
+      if (!Number.isFinite(cell.h) || !Number.isFinite(cell.v)) {
+        cell.h = 0;
+        cell.v = 0;
+      }
+    }
+  }
+
+  /** Held probe: pull the plate under the pointer into a smooth dimple. */
+  function applyProbe(dt) {
+    if (!pointer.active || pointer.cell < 0) return;
+    const cell = cells[pointer.cell];
+    if (!cell) return;
+
+    /* A held probe is a moving height constraint, not a force: it pulls the
+     * plate toward a target height and lets the lattice answer with waves.
+     * This holds a clean dimple instead of pumping the plate into oscillation. */
+    const grip = (settings.push / 100) * (pointer.down ? 0.9 : 0.2);
+    const hold = pointer.down ? 0.9 : 0.12;
+
+    cell.h += (grip - cell.h) * hold;
+
+    /* A light pull on the first ring rounds the dimple; the rest of the
+     * lattice is left to the spring and coupling terms. */
+    for (const n of cell.n1) {
+      const target = grip * 0.38;
+      cells[n].h += (target - cells[n].h) * hold * 0.22;
+    }
+  }
+
+  /** Two drifting sources keep the surface moving without input. */
+  function updateEmitters(dt) {
+    const rate = (settings.waves / 100) * 1.35;
+    if (rate <= 0) return;
+
+    const reach = SQRT3 * settings.gridRadius;
+
+    for (const emitter of emitters) {
+      emitter.timer -= dt;
+      if (emitter.timer > 0) continue;
+      emitter.timer = 1 / rate;
+
+      const t = state.time * emitter.speed + emitter.phase;
+      const x = Math.cos(t) * emitter.orbit * reach * 0.7;
+      const z = Math.sin(t * 1.17 + emitter.phase) * emitter.orbit * settings.gridRadius * 0.7;
+
+      pulseWorld(x, z, 3.2 * (0.35 + settings.push / 100), 2.4);
+    }
+  }
+
+  function update(dt) {
+    const targetYaw = CAM.yaw + state.time * settings.drift * 0.0011 + pointer.nx * 0.14;
+    const targetPitch = 0.3 + (settings.tilt / 100) * 1.05 + pointer.ny * 0.06;
+    const ease = 1 - Math.exp(-dt * 2.2);
+
+    orbit.yaw = lerp(orbit.yaw, targetYaw, ease);
+    orbit.pitch = lerp(orbit.pitch, targetPitch, ease);
+
+    updateEmitters(dt);
+
+    state.physAcc += dt;
+    let steps = 0;
+    while (state.physAcc >= FIXED_STEP && steps < MAX_STEPS) {
+      stepPhysics(FIXED_STEP);
+      state.physAcc -= FIXED_STEP;
+      steps += 1;
+    }
+    if (steps === MAX_STEPS) state.physAcc = 0;
+
+    /* Pin the probe after integration: the surrounding plates still answer
+     * through the coupling term, but the held plate cannot be flattened. */
+    applyProbe(dt);
+  }
+
+  /* --------------------------- drawing --------------------------------- */
+
+  function traceHex(points) {
+    ctx.moveTo(points[0].x, points[0].y);
+    for (let k = 1; k < 6; k++) ctx.lineTo(points[k].x, points[k].y);
+    ctx.closePath();
+  }
+
+  function drawBackground() {
+    const hue = settings.paletteHue;
+
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = `hsl(${hue}, 42%, 2.5%)`;
+    ctx.fillRect(0, 0, view.w, view.h);
+
+    /* A soft halo behind the lattice, tinted by the palette. */
+    const halo = ctx.createRadialGradient(
+      view.cx, view.cy - view.h * 0.16, 0,
+      view.cx, view.cy - view.h * 0.16, Math.max(view.w, view.h) * 0.6,
+    );
+    halo.addColorStop(0, `hsla(${hue}, 90%, 58%, 0.07)`);
+    halo.addColorStop(1, `hsla(${hue}, 90%, 50%, 0)`);
+    ctx.fillStyle = halo;
+    ctx.fillRect(0, 0, view.w, view.h);
+
+    if (view.vignette) {
+      ctx.fillStyle = view.vignette;
+      ctx.fillRect(0, 0, view.w, view.h);
+    }
+  }
+
+  /**
+   * One extruded hexagonal pillar: six shaded side walls, then the emissive
+   * top face. Taller plates catch more light, matching the reference render.
+   */
+  function drawPillar(cell) {
+    const height = cell.topY;
+    const hNorm = clamp(height / 5.8, 0, 1);
+    const energy = clamp(
+      Math.abs(cell.h) * settings.height + Math.abs(cell.v) * 0.12,
+      0,
+      2,
+    );
+
+    /* Distance haze; keeps the far city from competing with the near pillars. */
+    const fog = clamp((cell.depth - CAM.dist * 0.35) / (CAM.dist * 1.2), 0, 0.55);
+
+    const tone = cell.tone || 1;
+    const hue = settings.paletteHue + (settings.duotone ? hNorm * 30 : 0);
+    const sideHue = hue + 6;
+    const paletteScale = 0.55 + (settings.paletteLight / 100) * 0.55;
+    const topSat = clamp(58 + tone * 24 + hNorm * 12, 48, 96);
+    const topLight = clamp(
+      (12 + Math.pow(hNorm, 0.7) * 76 + energy * 8) * paletteScale * tone * (1 - fog * 0.25),
+      5,
+      96,
+    );
+    const sideLight = clamp((2 + hNorm * 10 + energy * 3) * (1 - fog * 0.35), 2, 24);
+    const litLight = clamp(sideLight + 10, 4, 34);
+
+    /* Distant pillars are only a few pixels wide: a flat top is enough. */
+    if (cell.sr < 7) {
+      ctx.beginPath();
+      traceHex(cell.topPts);
+      ctx.fillStyle = `hsl(${hue}, ${topSat}%, ${topLight}%)`;
+      ctx.fill();
+      return;
+    }
+
+    /* Only camera-facing walls need to exist: the top face hides the rest,
+     * and adjacent pillars will occlude whatever slips behind them. */
+    const toCamX = cam.px - cell.x;
+    const toCamZ = cam.pz - cell.z;
+    const detailed = state.detail > 0 && cell.sr > 60;
+
+    let walls = 0;
+    ctx.beginPath();
+    for (let k = 0; k < 6; k++) {
+      const facing = EDGE_NORMALS[k];
+      if (facing.x * toCamX + facing.z * toCamZ <= 0) continue;
+
+      const next = (k + 1) % 6;
+      const b1 = cell.basePts[k];
+      const b2 = cell.basePts[next];
+      const t1 = cell.topPts[k];
+      const t2 = cell.topPts[next];
+
+      walls += 1;
+      ctx.moveTo(b1.x, b1.y);
+      ctx.lineTo(b2.x, b2.y);
+      ctx.lineTo(t2.x, t2.y);
+      ctx.lineTo(t1.x, t1.y);
+      ctx.closePath();
+    }
+    if (walls) {
+      ctx.fillStyle = `hsl(${sideHue}, ${clamp(58 - hNorm * 10, 40, 66)}%, ${sideLight}%)`;
+      ctx.fill();
+    }
+
+    /* Near pillars get their lit faces repainted; distant facets are noise. */
+    if (detailed) {
+      let litFaces = false;
+      ctx.beginPath();
+      for (let k = 0; k < 6; k++) {
+        if (EDGE_LIGHT[k] < 0.56) continue;
+        if (EDGE_NORMALS[k].x * toCamX + EDGE_NORMALS[k].z * toCamZ <= 0) continue;
+        litFaces = true;
+
+        const next = (k + 1) % 6;
+        const b1 = cell.basePts[k];
+        const b2 = cell.basePts[next];
+        const t1 = cell.topPts[k];
+        const t2 = cell.topPts[next];
+
+        ctx.moveTo(b1.x, b1.y);
+        ctx.lineTo(b2.x, b2.y);
+        ctx.lineTo(t2.x, t2.y);
+        ctx.lineTo(t1.x, t1.y);
+        ctx.closePath();
+      }
+      if (litFaces) {
+        ctx.fillStyle = `hsl(${sideHue}, 64%, ${litLight}%)`;
+        ctx.fill();
+      }
+    }
+
+    /* Emissive top: tall plates run brighter and shift blue-white. */
+    ctx.beginPath();
+    traceHex(cell.topPts);
+    ctx.fillStyle = `hsl(${hue}, ${topSat}%, ${topLight}%)`;
+    ctx.fill();
+
+    const glow = settings.glow / 100;
+
+    if (state.detail > 0 && glow > 0 && hNorm > 0.35 && cell.sr > 26) {
+      const rimAlpha = clamp((0.18 + hNorm * 0.4 + energy * 0.1) * glow, 0, 1);
+      ctx.strokeStyle = `hsla(${hue}, 100%, 88%, ${rimAlpha})`;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+
+    if (state.detail > 0 && glow > 0 && hNorm > 0.35 && cell.sr > 20) {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = `hsla(${hue}, 100%, 78%, ${clamp((hNorm - 0.35) * 0.6, 0, 0.4) * glow})`;
+      ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+
+  function drawProbe() {
+    if (!pointer.active || pointer.cell < 0) return;
+    const cell = cells[pointer.cell];
+    if (!cell || !cell.sr) return;
+
+    const alpha = pointer.down ? 0.7 : 0.24;
+    ctx.beginPath();
+    ctx.arc(cell.sx, cell.sy, cell.sr * 1.08, 0, TAU);
+    ctx.strokeStyle = `hsla(${settings.paletteHue + 34}, 96%, 80%, ${alpha})`;
+    ctx.lineWidth = pointer.down ? 2 : 1;
+    ctx.stroke();
+  }
+
+  function draw() {
+    prepareCamera();
+    view.focal = clamp(view.fit * (settings.zoom / 100), 220, 4200);
+
+    ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+    drawBackground();
+
+    order.length = 0;
+    const skyline = (settings.pillars / 100) * 5.5;
+    const waveScale = settings.height;
+
+    for (const cell of cells) {
+      const topHeight = Math.max(0.12, 0.25 + cell.base * skyline + cell.h * waveScale);
+      cell.topY = topHeight;
+
+      projectInto(cell.x, topHeight, cell.z, proj);
+      projectInto(cell.x, 0, cell.z, projBase);
+      if (!proj.visible || !projBase.visible) {
+        cell.sr = 0;
+        continue;
+      }
+
+      const topX = proj.x;
+      const topScreenY = proj.y;
+      const baseX = projBase.x;
+      const baseY = projBase.y;
+
+      /* Cull on the column's full screen-space span, so a tall near pillar
+       * whose top exits the frame is not mistaken for an invisible one. */
+      const cull = proj.scale * HEX_RADIUS * 2.8;
+      const minX = Math.min(topX, baseX) - cull;
+      const maxX = Math.max(topX, baseX) + cull;
+      const minY = Math.min(topScreenY, baseY) - cull;
+      const maxY = Math.max(topScreenY, baseY) + cull;
+
+      if (
+        maxX < -40 || minX > view.w + 40
+        || maxY < -40 || minY > view.h + 40
+        || maxX < view.clipLeft - 30
+        || minY > view.clipBottom + 30
+      ) {
+        cell.sr = 0;
+        continue;
+      }
+
+      cell.sx = topX;
+      cell.sy = topScreenY;
+      cell.depth = projBase.depth;
+
+      let visible = true;
+      let radiusSum = 0;
+
+      for (let k = 0; k < 6; k++) {
+        const corner = CORNERS[k];
+        projectInto(cell.x + corner.x, topHeight, cell.z + corner.z, cell.topPts[k]);
+        projectInto(cell.x + corner.x, 0, cell.z + corner.z, cell.basePts[k]);
+
+        if (!cell.topPts[k].visible || !cell.basePts[k].visible) {
+          visible = false;
+        } else {
+          radiusSum += Math.hypot(cell.topPts[k].x - topX, cell.topPts[k].y - topScreenY);
+        }
+      }
+
+      if (!visible) {
+        cell.sr = 0;
+        continue;
+      }
+
+      cell.sr = radiusSum / 6;
+      order.push(cell);
+    }
+
+    order.sort((a, b) => b.depth - a.depth);   // far pillars first
+    for (const cell of order) drawPillar(cell);
+    drawProbe();
+  }
+
+  /* ------------------------- palette colour pad ------------------------ */
+
+  const pad = document.getElementById('pad');
+  const padCtx = pad.getContext('2d');
+  const padState = { w: 0, h: 0, dpr: 1 };
+
+  function hslToRgb(h, s, l) {
+    const hue = (((h % 360) + 360) % 360) / 360;
+    const sat = s / 100;
+    const lit = l / 100;
+
+    if (sat === 0) {
+      const grey = Math.round(lit * 255);
+      return [grey, grey, grey];
+    }
+
+    const q = lit < 0.5 ? lit * (1 + sat) : lit + sat - lit * sat;
+    const p = 2 * lit - q;
+    const channel = (t) => {
+      let tt = t;
+      if (tt < 0) tt += 1;
+      if (tt > 1) tt -= 1;
+      if (tt < 1 / 6) return p + (q - p) * 6 * tt;
+      if (tt < 1 / 2) return q;
+      if (tt < 2 / 3) return p + (q - p) * (2 / 3 - tt) * 6;
+      return p;
+    };
+
+    return [
+      Math.round(channel(hue + 1 / 3) * 255),
+      Math.round(channel(hue) * 255),
+      Math.round(channel(hue - 1 / 3) * 255),
+    ];
+  }
+
+  function updatePadMeta() {
+    const [r, g, b] = hslToRgb(settings.paletteHue, 88, settings.paletteLight);
+    const hex = `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('').toUpperCase()}`;
+
+    document.getElementById('paletteHex').textContent = hex;
+    document.getElementById('paletteRgb').textContent = `rgb(${r}, ${g}, ${b})`;
+    document.getElementById('swatch').style.background = hex;
+  }
+
+  function sizePad() {
+    const rect = pad.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const resized = padState.w !== rect.width || padState.h !== rect.height || padState.dpr !== dpr;
+
+    if (resized) {
+      padState.w = rect.width;
+      padState.h = rect.height;
+      padState.dpr = dpr;
+      pad.width = Math.max(1, Math.round(rect.width * dpr));
+      pad.height = Math.max(1, Math.round(rect.height * dpr));
+    }
+    return resized;
+  }
+
+  /** Hue across, lightness down — the pad picks the honeycomb's edge tint. */
+  function drawPad() {
+    sizePad();
+    const { w, h } = padState;
+    if (w < 2 || h < 2) return;
+
+    padCtx.setTransform(padState.dpr, 0, 0, padState.dpr, 0, 0);
+    padCtx.clearRect(0, 0, w, h);
+
+    const across = padCtx.createLinearGradient(0, 0, w, 0);
+    for (let i = 0; i <= 12; i++) {
+      across.addColorStop(i / 12, `hsl(${(i / 12) * 360}, 88%, 55%)`);
+    }
+    padCtx.fillStyle = across;
+    padCtx.fillRect(0, 0, w, h);
+
+    const down = padCtx.createLinearGradient(0, 0, 0, h);
+    down.addColorStop(0, 'rgba(255, 255, 255, 0.9)');
+    down.addColorStop(0.4, 'rgba(255, 255, 255, 0)');
+    down.addColorStop(0.62, 'rgba(0, 0, 0, 0.1)');
+    down.addColorStop(1, 'rgba(0, 0, 0, 0.88)');
+    padCtx.fillStyle = down;
+    padCtx.fillRect(0, 0, w, h);
+
+    const kx = clamp((settings.paletteHue / 360) * w, 8, w - 8);
+    const ky = clamp(
+      (1 - (settings.paletteLight - LIGHT_MIN) / (LIGHT_MAX - LIGHT_MIN)) * h,
+      8,
+      h - 8,
+    );
+
+    padCtx.beginPath();
+    padCtx.arc(kx, ky, 7, 0, TAU);
+    padCtx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+    padCtx.lineWidth = 2;
+    padCtx.stroke();
+
+    padCtx.beginPath();
+    padCtx.arc(kx, ky, 3.2, 0, TAU);
+    padCtx.fillStyle = `hsl(${settings.paletteHue}, 88%, ${settings.paletteLight}%)`;
+    padCtx.fill();
+  }
+
+  function padPick(ev) {
+    const rect = pad.getBoundingClientRect();
+    const x = clamp(ev.clientX - rect.left, 0, rect.width);
+    const y = clamp(ev.clientY - rect.top, 0, rect.height);
+
+    settings.paletteHue = (x / rect.width) * 360;
+    settings.paletteLight = LIGHT_MAX - (y / rect.height) * (LIGHT_MAX - LIGHT_MIN);
+
+    updatePadMeta();
+    drawPad();
+  }
+
+  /* ------------------------------ controls ----------------------------- */
+
+  const modeBtn = document.getElementById('mode');
+  const randomBtn = document.getElementById('randomize');
+  const pauseBtn = document.getElementById('pause');
+
+  const pct = (v) => `${Math.round(v)}%`;
+
+  const rangeBindings = [
+    { id: 'gridRadius', key: 'gridRadius', fmt: (v) => String(Math.round(v)), rebuild: true },
+    { id: 'pillars', key: 'pillars', fmt: pct },
+    { id: 'height', key: 'height', fmt: (v) => `×${Number(v).toFixed(2)}` },
+    { id: 'tilt', key: 'tilt', fmt: pct },
+    { id: 'zoom', key: 'zoom', fmt: pct },
+    { id: 'drift', key: 'drift', fmt: pct },
+    { id: 'spring', key: 'spring', fmt: pct },
+    { id: 'damping', key: 'damping', fmt: pct },
+    { id: 'coupling', key: 'coupling', fmt: pct },
+    { id: 'push', key: 'push', fmt: pct },
+    { id: 'waves', key: 'waves', fmt: pct },
+    { id: 'glow', key: 'glow', fmt: pct },
+  ];
+
+  function bindRanges() {
+    for (const binding of rangeBindings) {
+      const input = document.getElementById(binding.id);
+      const output = document.getElementById(`${binding.id}Out`);
+
+      const apply = () => {
+        const raw = Number(input.value);
+        settings[binding.key] = raw;
+        if (output) output.textContent = binding.fmt(raw);
+        if (binding.rebuild) buildGrid();
+      };
+
+      input.addEventListener('input', apply);
+      apply();                      // seed settings from the markup
+    }
+  }
+
+  function syncMode() {
+    modeBtn.setAttribute('aria-pressed', settings.duotone ? 'true' : 'false');
+    modeBtn.textContent = settings.duotone ? 'Duotone' : 'Single hue';
+  }
+
+  /** Momentary button: rolls a new palette hue for the whole surface. */
+  function randomizePalette() {
+    settings.paletteHue = Math.floor(Math.random() * 360);
+    randomBtn.classList.remove('flash');
+    void randomBtn.offsetWidth;      // restart the CSS animation
+    randomBtn.classList.add('flash');
+    updatePadMeta();
+    drawPad();
+  }
+
+  function togglePause() {
+    state.paused = !state.paused;
+    pauseBtn.setAttribute('aria-pressed', state.paused ? 'true' : 'false');
+    pauseBtn.textContent = state.paused ? 'Play' : 'Pause';
+  }
+
+  function bindControls() {
+    modeBtn.addEventListener('click', () => {
+      settings.duotone = !settings.duotone;
+      syncMode();
+    });
+    randomBtn.addEventListener('click', randomizePalette);
+    pauseBtn.addEventListener('click', togglePause);
+
+    pad.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
+      pad.setPointerCapture(ev.pointerId);
+      padPick(ev);
+    });
+    pad.addEventListener('pointermove', (ev) => {
+      if (pad.hasPointerCapture(ev.pointerId)) padPick(ev);
+    });
+    pad.addEventListener('pointerup', (ev) => {
+      if (pad.hasPointerCapture(ev.pointerId)) pad.releasePointerCapture(ev.pointerId);
+    });
+
+    /* Arrow keys make the pad usable without a pointer. */
+    pad.addEventListener('keydown', (ev) => {
+      const step = ev.shiftKey ? 12 : 3;
+      let handled = true;
+
+      if (ev.key === 'ArrowLeft') settings.paletteHue = (settings.paletteHue - step + 360) % 360;
+      else if (ev.key === 'ArrowRight') settings.paletteHue = (settings.paletteHue + step) % 360;
+      else if (ev.key === 'ArrowUp') settings.paletteLight = clamp(settings.paletteLight + step * 0.6, LIGHT_MIN, LIGHT_MAX);
+      else if (ev.key === 'ArrowDown') settings.paletteLight = clamp(settings.paletteLight - step * 0.6, LIGHT_MIN, LIGHT_MAX);
+      else handled = false;
+
+      if (handled) {
+        ev.preventDefault();
+        updatePadMeta();
+        drawPad();
+      }
+    });
+
+    window.addEventListener('keydown', (ev) => {
+      const el = ev.target;
+      const form = el instanceof HTMLElement
+        && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
+      if (form) return;
+
+      if (ev.code === 'Space') {
+        /* A focused button already activates on space; don't double-handle. */
+        if (el instanceof HTMLElement && el.tagName === 'BUTTON') return;
+        ev.preventDefault();
+        togglePause();
+      } else if (ev.key === 'r' || ev.key === 'R') {
+        randomizePalette();
+      }
+    });
+
+    canvas.addEventListener('pointermove', (ev) => {
+      const rect = canvas.getBoundingClientRect();
+      pointer.nx = (ev.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
+      pointer.ny = (ev.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
+
+      const index = pickCell(ev.clientX - rect.left, ev.clientY - rect.top);
+      pointer.cell = index;
+      pointer.active = index >= 0;
+    });
+
+    canvas.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
+      canvas.setPointerCapture(ev.pointerId);
+      pointer.down = true;
+
+      const rect = canvas.getBoundingClientRect();
+      const index = pickCell(ev.clientX - rect.left, ev.clientY - rect.top);
+      pointer.cell = index;
+      pointer.active = index >= 0;
+      if (index >= 0) pushCell(index, 9 * (settings.push / 100));
+    });
+
+    canvas.addEventListener('pointerup', (ev) => {
+      pointer.down = false;
+      if (canvas.hasPointerCapture(ev.pointerId)) canvas.releasePointerCapture(ev.pointerId);
+    });
+
+    canvas.addEventListener('pointercancel', () => {
+      pointer.down = false;
+    });
+
+    canvas.addEventListener('pointerleave', () => {
+      pointer.active = false;
+      pointer.down = false;
+      pointer.cell = -1;
+      pointer.nx = 0;
+      pointer.ny = 0;
+    });
+
+    window.addEventListener('resize', () => {
+      layout();
+      drawPad();
+    });
+
+    if ('ResizeObserver' in window) {
+      new ResizeObserver(() => {
+        layout();
+        drawPad();
+      }).observe(panel);
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      lastFrame = 0;                 // drop the elapsed time of a hidden tab
+    });
+  }
+
+  /* ------------------------------- loop -------------------------------- */
+
+  let lastFrame = 0;
+
+  function tick(now) {
+    if (!lastFrame) lastFrame = now;
+    if (!state.fpsAt) state.fpsAt = now;
+
+    /* Clamp dt so a background tab cannot teleport every plate. */
+    const dt = clamp((now - lastFrame) / 1000, 0.0001, 0.05);
+    lastFrame = now;
+
+    if (!state.paused) {
+      state.time += dt;
+      update(dt);
+    }
+
+    draw();
+
+    state.frames += 1;
+    if (now - state.fpsAt >= 500) {
+      state.fps = Math.round((state.frames * 1000) / (now - state.fpsAt));
+      stats.textContent = `${state.fps} fps · ${cells.length} pillars`;
+      state.frames = 0;
+      state.fpsAt = now;
+
+      /* Keep motion fluid on slower machines by dropping the optional
+       * facet/rim/bloom passes after a couple of slow samples. */
+      if (state.fps < 50) {
+        state.slowFor += 1;
+        if (state.detail > 0 && state.slowFor >= 4) state.detail = 0;
+      } else {
+        state.slowFor = 0;
+      }
+    }
+
+    requestAnimationFrame(tick);
+  }
+
+  function init() {
+    bindRanges();          // seeds settings from the markup, builds the lattice
+    syncMode();
+    bindControls();
+
+    orbit.yaw = CAM.yaw;
+    orbit.pitch = 0.3 + (settings.tilt / 100) * 1.05;
+
+    layout();
+    drawPad();
+    updatePadMeta();
+
+    if (reduceMotion) {
+      for (const [id, value] of [['drift', '0'], ['waves', '12']]) {
+        const input = document.getElementById(id);
+        input.value = value;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    }
+
+    requestAnimationFrame(tick);
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
+
+
