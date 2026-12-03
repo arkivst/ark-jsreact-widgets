@@ -1,0 +1,10 @@
+{
+  "name": "01-vid2jsani",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Canvas re-implementation of a stock particle-wave loop, reverse engineered from reference footage",
+  "scripts": {
+    "start": "python -m http.server 8080"
+  }
+}

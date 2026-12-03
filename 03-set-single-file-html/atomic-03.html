@@ -1,0 +1,1490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Liquid Silk Waves — a floating film driven by a damped wave field</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --ink: #f4e9ec;
+    --muted: #a58d94;
+    --accent: #ff4d63;
+    --accent-2: #ffa14d;
+    --panel-bg: rgba(14, 8, 10, 0.8);
+    --line: rgba(255, 120, 140, 0.16);
+    --radius: 16px;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body { height: 100%; }
+
+  body {
+    margin: 0;
+    overflow: hidden;
+    font: 13px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--ink);
+    background: #000;
+  }
+
+  #scene {
+    position: fixed;
+    inset: 0;
+    display: block;
+    touch-action: none;
+    cursor: crosshair;
+  }
+
+  .panel {
+    position: fixed;
+    left: 16px;
+    top: 16px;
+    bottom: 16px;
+    width: 332px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    padding: 14px 16px 12px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--panel-bg);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    backdrop-filter: blur(16px) saturate(120%);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.72);
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 120, 140, 0.35) transparent;
+  }
+
+  .panel::-webkit-scrollbar { width: 8px; }
+  .panel::-webkit-scrollbar-thumb {
+    background: rgba(255, 120, 140, 0.3);
+    border-radius: 99px;
+  }
+
+  .panel h1 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 650;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .panel .sub {
+    margin: 3px 0 0;
+    color: var(--muted);
+    font-size: 11.5px;
+  }
+
+  .section {
+    display: grid;
+    gap: 8px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+  }
+
+  .section > .section,
+  .pad-block {
+    display: grid;
+    gap: 6px;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .section h2 {
+    margin: 0;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: 104px 1fr 40px;
+    grid-template-areas: "label slider value";
+    align-items: center;
+    gap: 8px;
+  }
+
+  .row .label {
+    grid-area: label;
+    font-size: 11.5px;
+    line-height: 1.25;
+  }
+
+  .row output {
+    grid-area: value;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    font-size: 11px;
+    color: var(--accent);
+  }
+
+  .row input[type="range"] { grid-area: slider; }
+
+  input[type="range"] {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    height: 16px;
+    margin: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, rgba(255, 77, 99, 0.6), rgba(255, 161, 77, 0.5));
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    margin-top: -5px;
+    border-radius: 50%;
+    background: #ffe6ea;
+    border: 1px solid rgba(255, 77, 99, 0.9);
+    box-shadow: 0 0 10px rgba(255, 77, 99, 0.55);
+  }
+
+  input[type="range"]::-moz-range-track {
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, rgba(255, 77, 99, 0.6), rgba(255, 161, 77, 0.5));
+  }
+
+  input[type="range"]::-moz-range-thumb {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: #ffe6ea;
+    border: 1px solid rgba(255, 77, 99, 0.9);
+    box-shadow: 0 0 10px rgba(255, 77, 99, 0.55);
+  }
+
+  .buttons { display: flex; gap: 8px; }
+
+  .btn {
+    flex: 1;
+    padding: 8px 10px;
+    border-radius: 9px;
+    border: 1px solid rgba(255, 120, 140, 0.24);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--ink);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 550;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+  }
+
+  .btn:hover {
+    background: rgba(255, 77, 99, 0.14);
+    border-color: rgba(255, 77, 99, 0.45);
+  }
+
+  .btn:active { transform: translateY(1px); }
+
+  .btn[aria-pressed="true"] {
+    background: rgba(255, 77, 99, 0.2);
+    border-color: rgba(255, 77, 99, 0.6);
+    box-shadow: inset 0 0 12px rgba(255, 77, 99, 0.18);
+  }
+
+  .btn.flash { animation: btn-flash 0.45s ease-out; }
+
+  @keyframes btn-flash {
+    from { background: rgba(255, 161, 77, 0.5); }
+    to { background: rgba(255, 255, 255, 0.04); }
+  }
+
+  .btn:focus-visible,
+  .pad:focus-visible,
+  input[type="range"]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .pad {
+    display: block;
+    width: 100%;
+    height: 92px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    cursor: crosshair;
+    touch-action: none;
+  }
+
+  .pad-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .swatch {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    background: #e42538;
+  }
+
+  .pad-meta .hex { color: var(--ink); }
+  .pad-meta .rgb { margin-left: auto; }
+
+  .footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .footer .stats { font-variant-numeric: tabular-nums; }
+  .footer .btn { flex: 0 0 auto; padding: 6px 12px; }
+
+  .hint {
+    margin: 0;
+    font-size: 10.5px;
+    color: rgba(165, 141, 148, 0.75);
+  }
+
+  @media (max-width: 959px) {
+    .panel {
+      left: 10px;
+      right: 10px;
+      top: auto;
+      bottom: 10px;
+      width: auto;
+      max-height: 48vh;
+      gap: 12px;
+      padding: 14px;
+      border-radius: 14px;
+    }
+
+    .panel h1 { font-size: 13.5px; }
+    .section { gap: 8px; padding-top: 10px; }
+    .pad { height: 72px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="Animated liquid silk: a thin red film floating in darkness whose surface ripples like water"></canvas>
+
+<aside class="panel" id="panel" aria-label="Liquid silk controls">
+  <header>
+    <h1>Liquid Silk</h1>
+    <p class="sub">thin film · damped wave field · silken specular</p>
+  </header>
+
+  <section class="section">
+    <h2>Wave Surface</h2>
+    <label class="row" for="height">
+      <span class="label">Height</span>
+      <output id="heightOut" for="height">55%</output>
+      <input id="height" type="range" min="0" max="100" step="1" value="55">
+    </label>
+    <label class="row" for="coherency">
+      <span class="label">Wave coherency</span>
+      <output id="coherencyOut" for="coherency">62%</output>
+      <input id="coherency" type="range" min="0" max="100" step="1" value="62">
+    </label>
+    <label class="row" for="density">
+      <span class="label">Wave density</span>
+      <output id="densityOut" for="density">42%</output>
+      <input id="density" type="range" min="0" max="100" step="1" value="42">
+    </label>
+    <label class="row" for="refraction">
+      <span class="label">Refraction</span>
+      <output id="refractionOut" for="refraction">35%</output>
+      <input id="refraction" type="range" min="0" max="100" step="1" value="35">
+    </label>
+    <label class="row" for="reflection">
+      <span class="label">Reflection</span>
+      <output id="reflectionOut" for="reflection">58%</output>
+      <input id="reflection" type="range" min="0" max="100" step="1" value="58">
+    </label>
+    <label class="row" for="speed">
+      <span class="label">Speed</span>
+      <output id="speedOut" for="speed">×0.85</output>
+      <input id="speed" type="range" min="0" max="100" step="1" value="38">
+    </label>
+    <label class="row" for="translucence">
+      <span class="label">Translucence</span>
+      <output id="translucenceOut" for="translucence">35%</output>
+      <input id="translucence" type="range" min="0" max="100" step="1" value="35">
+    </label>
+    <label class="row" for="textureNoise">
+      <span class="label">Texture noise</span>
+      <output id="textureNoiseOut" for="textureNoise">30%</output>
+      <input id="textureNoise" type="range" min="0" max="100" step="1" value="30">
+    </label>
+    <label class="row" for="textureHeight">
+      <span class="label">Texture height</span>
+      <output id="textureHeightOut" for="textureHeight">38%</output>
+      <input id="textureHeight" type="range" min="0" max="100" step="1" value="38">
+    </label>
+  </section>
+
+  <section class="section">
+    <h2>Colour</h2>
+    <div class="pad-block">
+      <span class="label">Colour · drag the RGB pad</span>
+      <canvas id="pad" class="pad" width="300" height="82" tabindex="0"
+              aria-label="Film colour pad: horizontal axis sets hue, vertical axis sets lightness"></canvas>
+      <div class="pad-meta">
+        <span class="swatch" id="swatch"></span>
+        <span class="hex" id="filmHex">#E42538</span>
+        <span class="rgb" id="filmRgb">rgb(228, 37, 56)</span>
+      </div>
+    </div>
+    <label class="row" for="hueShift">
+      <span class="label">Hue shift</span>
+      <output id="hueShiftOut" for="hueShift">0°</output>
+      <input id="hueShift" type="range" min="0" max="360" step="1" value="0">
+    </label>
+    <label class="row" for="saturation">
+      <span class="label">Saturation</span>
+      <output id="saturationOut" for="saturation">×1.00</output>
+      <input id="saturation" type="range" min="0" max="160" step="1" value="100">
+    </label>
+    <label class="row" for="contrast">
+      <span class="label">Contrast</span>
+      <output id="contrastOut" for="contrast">×1.00</output>
+      <input id="contrast" type="range" min="20" max="200" step="1" value="100">
+    </label>
+    <div class="buttons">
+      <button id="mono" class="btn" type="button" aria-pressed="false">Monochrome</button>
+      <button id="randomize" class="btn" type="button">Randomise</button>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <span class="stats" id="stats">— fps</span>
+    <button id="pause" class="btn" type="button" aria-pressed="false">Pause</button>
+  </footer>
+  <p class="hint">Drag across the film to drop ripples · space = pause · R = randomise · M = monochrome</p>
+</aside>
+<script>
+(() => {
+  'use strict';
+
+  /* ---------------------------------------------------------------------
+   * Liquid Silk Waves — a thin film that floats in midair, shaded from a
+   * damped 2D wave field. One canvas, one ImageData, no libraries.
+   *
+   *  - the surface is a heightfield H(x, y) integrated from a damped wave
+   *    equation (explicit finite differences over a 5-point Laplacian), so
+   *    ripples travel, interfere and decay like a real liquid membrane
+   *  - the field is driven by a travelling swell: three directional sine
+   *    octaves whose phase alignment is "wave coherency", whose spatial
+   *    frequency is "wave density", and whose angular frequency follows the
+   *    deep-water dispersion relation omega = sqrt(g k), scaled by "speed"
+   *  - the film is shaded per pixel from the field gradient: Lambert, a
+   *    two-lobe Blinn-Phong silk sheen, a Fresnel rim, a reflected
+   *    environment band, a refracted backlight and a translucent
+   *    back-scatter term
+   *  - colour lives in three ramps rebuilt once a frame, so hue shift,
+   *    saturation, contrast and monochrome cost nothing per pixel
+   *  - the finished texture is drawn back as one foreshortened, slowly
+   *    drifting sheet over pure black
+   * ------------------------------------------------------------------- */
+
+  const TAU = Math.PI * 2;
+
+  /* Wave-field resolution. The field is the liquid; the film texture is a
+   * shaded resample of it, so the two are free to differ. */
+  const GW = 176;
+  const GH = 122;
+  const GN = GW * GH;
+  const SIM_STEP = 1 / 60;
+  const MAX_STEPS = 3;
+  const FILM_ASPECT = GW / GH;
+
+  const SIN_SIZE = 4096;
+  const NOISE_SIZE = 256;
+  const RAMP_SIZE = 256;
+  const LIGHT_MIN = 24;
+  const LIGHT_MAX = 84;
+
+  const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smoothstep = (a, b, x) => {
+    const t = clamp((x - a) / (b - a), 0, 1);
+    return t * t * (3 - 2 * t);
+  };
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* -------------------------------- sines ----------------------------- */
+
+  const SINE = new Float32Array(SIN_SIZE + 1);
+  for (let i = 0; i <= SIN_SIZE; i++) SINE[i] = Math.sin((i / SIN_SIZE) * TAU);
+
+  /** Table sine: plenty accurate for a wave field and far cheaper. */
+  function sinLut(phase) {
+    let p = phase * (SIN_SIZE / TAU);
+    p -= Math.floor(p / SIN_SIZE) * SIN_SIZE;
+    const i = p | 0;
+    return SINE[i] + (SINE[i + 1] - SINE[i]) * (p - i);
+  }
+
+  /* -------------------------------- colour ---------------------------- */
+
+  /** One HSL channel; p and q come from the standard HSL -> RGB mapping. */
+  function hueChannel(t, p, q) {
+    let tt = t;
+    if (tt < 0) tt += 1;
+    if (tt > 1) tt -= 1;
+    if (tt < 1 / 6) return p + (q - p) * 6 * tt;
+    if (tt < 0.5) return q;
+    if (tt < 2 / 3) return p + (q - p) * (2 / 3 - tt) * 6;
+    return p;
+  }
+
+  /** Write one HSL stop into three ramp arrays, scaled by gain. */
+  function writeRamp(rr, gg, bb, i, hue, sat, lit, gain) {
+    const s = clamp(sat, 0, 100) / 100;
+    const l = clamp(lit, 0, 100) / 100;
+    if (s <= 0.0005) {
+      const v = l * 255 * gain;
+      rr[i] = v;
+      gg[i] = v;
+      bb[i] = v;
+      return;
+    }
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    const p = 2 * l - q;
+    const hk = ((((hue % 360) + 360) % 360)) / 360;
+    rr[i] = hueChannel(hk + 1 / 3, p, q) * 255 * gain;
+    gg[i] = hueChannel(hk, p, q) * 255 * gain;
+    bb[i] = hueChannel(hk - 1 / 3, p, q) * 255 * gain;
+  }
+
+  /** The same mapping, returning rounded 0..255 channels (pad readout). */
+  function hslChannels(hue, sat, lit) {
+    const out = [0, 0, 0];
+    const s = clamp(sat, 0, 100) / 100;
+    const l = clamp(lit, 0, 100) / 100;
+    if (s <= 0.0005) {
+      const v = Math.round(l * 255);
+      out[0] = v;
+      out[1] = v;
+      out[2] = v;
+      return out;
+    }
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    const p = 2 * l - q;
+    const hk = ((((hue % 360) + 360) % 360)) / 360;
+    out[0] = Math.round(hueChannel(hk + 1 / 3, p, q) * 255);
+    out[1] = Math.round(hueChannel(hk, p, q) * 255);
+    out[2] = Math.round(hueChannel(hk - 1 / 3, p, q) * 255);
+    return out;
+  }
+  /* --------------------------- texture noise -------------------------- */
+
+  /** Seamless fBm value-noise tile: the silk weave baked once at start-up. */
+  function buildNoiseTile() {
+    const size = NOISE_SIZE;
+    const lattice = 32;
+    const grid = new Float32Array(lattice * lattice);
+    for (let i = 0; i < grid.length; i++) grid[i] = Math.random();
+
+    const mask = lattice - 1;
+    const at = (ix, iy) => grid[(iy & mask) * lattice + (ix & mask)];
+    const fade = (t) => t * t * (3 - 2 * t);
+    const sample = (x, y) => {
+      const x0 = Math.floor(x);
+      const y0 = Math.floor(y);
+      const fx = fade(x - x0);
+      const fy = fade(y - y0);
+      return lerp(
+        lerp(at(x0, y0), at(x0 + 1, y0), fx),
+        lerp(at(x0, y0 + 1), at(x0 + 1, y0 + 1), fx),
+        fy,
+      );
+    };
+
+    const tile = new Float32Array(size * size);
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        let v = 0;
+        let amp = 0.58;
+        let freq = 1;
+        for (let o = 0; o < 3; o++) {
+          v += amp * sample((x / size) * lattice * freq, (y / size) * lattice * freq);
+          amp *= 0.5;
+          freq *= 2;
+        }
+        tile[y * size + x] = v;
+        if (v < lo) lo = v;
+        if (v > hi) hi = v;
+      }
+    }
+    const span = hi - lo || 1;
+    for (let i = 0; i < tile.length; i++) tile[i] = (tile[i] - lo) / span;
+    return tile;
+  }
+
+  const noiseTile = buildNoiseTile();
+  const noiseValue = new Uint8Array(noiseTile.length);
+  const noiseGradX = new Int8Array(noiseTile.length);
+  const noiseGradY = new Int8Array(noiseTile.length);
+
+  for (let y = 0; y < NOISE_SIZE; y++) {
+    const row = y * NOISE_SIZE;
+    const up = ((y - 2) & (NOISE_SIZE - 1)) * NOISE_SIZE;
+    const down = ((y + 2) & (NOISE_SIZE - 1)) * NOISE_SIZE;
+    for (let x = 0; x < NOISE_SIZE; x++) {
+      const i = row + x;
+      /* A two-texel stencil keeps the weave smooth enough that the sheen
+       * bands do not turn into per-pixel sparkle. */
+      const l = noiseTile[row + ((x - 2) & (NOISE_SIZE - 1))];
+      const r = noiseTile[row + ((x + 2) & (NOISE_SIZE - 1))];
+      noiseValue[i] = noiseTile[i] * 255;
+      noiseGradX[i] = clamp((r - l) * 35, -127, 127) | 0;
+      noiseGradY[i] = clamp((noiseTile[down + x] - noiseTile[up + x]) * 35, -127, 127) | 0;
+    }
+  }
+
+  /* ------------------------------- state ------------------------------ */
+
+  const canvas = document.getElementById('scene');
+  const ctx = canvas.getContext('2d');
+  const panel = document.getElementById('panel');
+  const stats = document.getElementById('stats');
+
+  /* Seeded from the markup by bindRanges(), so the document stays the single
+   * source of truth for the starting state. */
+  const settings = {
+    height: 0.55,
+    coherency: 0.62,
+    density: 0.42,
+    refraction: 0.35,
+    reflection: 0.58,
+    speed: 0.85,
+    translucence: 0.35,
+    textureNoise: 0.3,
+    textureHeight: 0.38,
+    baseHue: 354,
+    baseSat: 78,
+    baseLight: 52,
+    hueShift: 0,
+    saturation: 1,
+    contrast: 1,
+    monochrome: false,
+  };
+
+  const state = { time: 0, paused: false, frames: 0, fps: 0, fpsAt: 0 };
+
+  const view = {
+    dpr: 1,
+    w: 0,
+    h: 0,
+    cx: 0,
+    cy: 0,
+    filmW: 600,
+    filmH: 420,
+    tilt: 0.84,
+    motion: { x: 0, y: 0, roll: 0, sx: 1, sy: 0.84 },
+  };
+
+  const field = {
+    h: new Float32Array(GN),
+    hn: new Float32Array(GN),
+    v: new Float32Array(GN),
+    gx: new Float32Array(GN),
+    gy: new Float32Array(GN),
+    rms: 0.3,
+  };
+
+  let film = null;
+  let simAccum = 0;
+  let simTime = 0;
+  let lastFrame = 0;
+  /* ------------------------------ wave field -------------------------- */
+
+  /* Three octaves of swell. `spread` scatters their directions when the
+   * coherency slider is low; `phase` scatters their phases the same way, so
+   * coherency 0 is chop and coherency 1 is one long rolling swell. */
+  /* Six directional components: a small ocean spectrum. The wavenumber ratios
+   * are deliberately incommensurate, so their sum never settles into a
+   * repeating lattice the way three sines do. */
+  const SWELL = [
+    { dir: -0.34, kMul: 1.0, phase: 0.0, amp: 1.0 },
+    { dir: 0.21, kMul: 1.41, phase: 2.4, amp: 0.72 },
+    { dir: -0.12, kMul: 1.93, phase: 4.7, amp: 0.5 },
+    { dir: 0.4, kMul: 2.57, phase: 1.1, amp: 0.36 },
+    { dir: -0.48, kMul: 3.29, phase: 5.5, amp: 0.26 },
+    { dir: 0.08, kMul: 4.13, phase: 3.2, amp: 0.18 },
+  ];
+  const SWELL_DIR = 0.62;
+
+  /**
+   * Accelerate the field with the travelling swell. Driving an acceleration
+   * rather than a displacement keeps the integrator honest: the medium itself
+   * decides how the swell actually propagates.
+   *
+   * Coherency does two things at once, which is why it reads as "how glassy
+   * the water is": it pulls the component directions together, and it shrinks
+   * a smooth phase warp that makes the crests wander and break up.
+   */
+  function driveSwell(t) {
+    const coh = settings.coherency;
+    const k0 = 1.35 + 4.8 * settings.density;
+    const speed = settings.speed;
+    const spread = 0.32 + 0.68 * (1 - coh);
+    const warp = 0.6 + 3.4 * (1 - coh);
+    const gain = 0.5;
+
+    const s0 = SWELL[0];
+    const s1 = SWELL[1];
+    const s2 = SWELL[2];
+    const s3 = SWELL[3];
+    const s4 = SWELL[4];
+    const s5 = SWELL[5];
+
+    const k0c = Math.min(21, k0 * s0.kMul);
+    const k1c = Math.min(21, k0 * s1.kMul);
+    const k2c = Math.min(21, k0 * s2.kMul);
+    const k3c = Math.min(21, k0 * s3.kMul);
+    const k4c = Math.min(21, k0 * s4.kMul);
+    const k5c = Math.min(21, k0 * s5.kMul);
+
+    /* Deep-water dispersion: omega = sqrt(g k), scaled into a calm range. */
+    const ph0 = s0.phase * (1 - coh) - 0.17 * Math.sqrt(TAU * k0c) * speed * t;
+    const ph1 = s1.phase * (1 - coh) - 0.17 * Math.sqrt(TAU * k1c) * speed * t;
+    const ph2 = s2.phase * (1 - coh) - 0.17 * Math.sqrt(TAU * k2c) * speed * t;
+    const ph3 = s3.phase * (1 - coh) - 0.17 * Math.sqrt(TAU * k3c) * speed * t;
+    const ph4 = s4.phase * (1 - coh) - 0.17 * Math.sqrt(TAU * k4c) * speed * t;
+    const ph5 = s5.phase * (1 - coh) - 0.17 * Math.sqrt(TAU * k5c) * speed * t;
+
+    const a0 = SWELL_DIR + s0.dir * spread;
+    const a1 = SWELL_DIR + s1.dir * spread;
+    const a2 = SWELL_DIR + s2.dir * spread;
+    const a3 = SWELL_DIR + s3.dir * spread;
+    const a4 = SWELL_DIR + s4.dir * spread;
+    const a5 = SWELL_DIR + s5.dir * spread;
+
+    const dx0 = Math.cos(a0) * k0c;
+    const dy0 = Math.sin(a0) * k0c;
+    const dx1 = Math.cos(a1) * k1c;
+    const dy1 = Math.sin(a1) * k1c;
+    const dx2 = Math.cos(a2) * k2c;
+    const dy2 = Math.sin(a2) * k2c;
+    const dx3 = Math.cos(a3) * k3c;
+    const dy3 = Math.sin(a3) * k3c;
+    const dx4 = Math.cos(a4) * k4c;
+    const dy4 = Math.sin(a4) * k4c;
+    const dx5 = Math.cos(a5) * k5c;
+    const dy5 = Math.sin(a5) * k5c;
+
+    const v = field.v;
+    let i = 0;
+
+    for (let y = 0; y < GH; y++) {
+      const w = y / (GH - 1);
+      const nRow = ((y * 0.35) | 0) * NOISE_SIZE;
+      for (let x = 0; x < GW; x++, i++) {
+        const u = x / (GW - 1);
+        /* One shared warp per point, so the whole spectrum wanders together. */
+        const wp = warp * (noiseTile[nRow + ((x * 0.35) | 0)] - 0.5);
+        v[i] += gain * (
+          s0.amp * sinLut(TAU * (dx0 * u + dy0 * w) + ph0 + wp)
+          + s1.amp * sinLut(TAU * (dx1 * u + dy1 * w) + ph1 + wp)
+          + s2.amp * sinLut(TAU * (dx2 * u + dy2 * w) + ph2 + wp)
+          + s3.amp * sinLut(TAU * (dx3 * u + dy3 * w) + ph3 + wp)
+          + s4.amp * sinLut(TAU * (dx4 * u + dy4 * w) + ph4 + wp)
+          + s5.amp * sinLut(TAU * (dx5 * u + dy5 * w) + ph5 + wp)
+        );
+      }
+    }
+  }
+
+  /**
+   * One explicit step of the damped wave equation:
+   *
+   *   a = c^2 * laplacian(h) + tension * blur(h) - restore * h
+   *   v = (v + a) * damping
+   *   h = h + v
+   *
+   * The update reads a frozen copy and writes a second buffer: reading a
+   * half-updated row would make the sweep Gauss-Seidel, which is unstable for
+   * a hyperbolic field. c^2 stays under 0.5, so the CFL condition holds.
+   */
+  function stepField() {
+    const coh = settings.coherency;
+    const c2 = 0.075 + 0.215 * coh;            // wave propagation
+    const tension = 0.012 + 0.07 * coh;        // surface tension kills chop
+    const damping = 0.988 - 0.02 * (1 - coh);  // viscosity
+    const restore = 0.0006;                    // keeps the sheet centred
+
+    const cur = field.h;
+    const next = field.hn;
+    const v = field.v;
+
+    for (let y = 1; y < GH - 1; y++) {
+      let i = y * GW + 1;
+      for (let x = 1; x < GW - 1; x++, i++) {
+        const c = cur[i];
+        const l = cur[i - 1];
+        const r = cur[i + 1];
+        const u = cur[i - GW];
+        const d = cur[i + GW];
+        const acc = (l + r + u + d - 4 * c) * c2
+          + ((l + r + u + d) * 0.25 - c) * tension
+          - c * restore;
+        const nv = (v[i] + acc) * damping;
+        v[i] = nv;
+        next[i] = c + nv;
+      }
+    }
+
+    /* Absorbing rim: mirror the nearest interior cell, scaled down, so the
+     * sheet lets waves out instead of ringing like a drum. */
+    for (let y = 0; y < GH; y++) {
+      const row = y * GW;
+      const a = row + 1;
+      const b = row + GW - 2;
+      next[row] = next[a] * 0.84;
+      v[row] = v[a] * 0.84;
+      next[row + GW - 1] = next[b] * 0.84;
+      v[row + GW - 1] = v[b] * 0.84;
+    }
+    for (let x = 0; x < GW; x++) {
+      const top = x;
+      const bottom = (GH - 1) * GW + x;
+      next[top] = next[GW + x] * 0.84;
+      v[top] = v[GW + x] * 0.84;
+      next[bottom] = next[(GH - 2) * GW + x] * 0.84;
+      v[bottom] = v[(GH - 2) * GW + x] * 0.84;
+    }
+
+    /* A pure wave equation has no restoring force for the uniform mode, so a
+     * swell that does not hold a whole number of crests would slowly fly the
+     * sheet away. Subtracting the mean pins it in place. */
+    let mean = 0;
+    for (let i = 0; i < GN; i++) mean += next[i];
+    mean /= GN;
+    if (mean !== 0) {
+      for (let i = 0; i < GN; i++) next[i] -= mean;
+    }
+
+    field.h = next;
+    field.hn = cur;
+  }
+
+  /** Central differences of the field, in grid units. */
+  function computeGradients() {
+    const h = field.h;
+    const gx = field.gx;
+    const gy = field.gy;
+
+    for (let y = 0; y < GH; y++) {
+      const row = y * GW;
+      const up = y > 0 ? row - GW : row;
+      const down = y < GH - 1 ? row + GW : row;
+      for (let x = 0; x < GW; x++) {
+        const l = row + (x > 0 ? x - 1 : x);
+        const r = row + (x < GW - 1 ? x + 1 : x);
+        gx[row + x] = (h[r] - h[l]) * 0.5;
+        gy[row + x] = (h[down + x] - h[up + x]) * 0.5;
+      }
+    }
+  }
+
+  /** Coarse RMS of the surface: the shading's normalisation reference. */
+  function measureRms() {
+    const h = field.h;
+    let sum = 0;
+    let n = 0;
+    for (let i = 0; i < GN; i += 13) {
+      const v = h[i];
+      sum += v * v;
+      n++;
+    }
+    return Math.sqrt(sum / n);
+  }
+
+  /** A Gaussian velocity impulse: the liquid version of a dropped pebble. */
+  function disturb(u, v, strength) {
+    if (u < 0 || u > 1 || v < 0 || v > 1) return;
+
+    const cx = u * (GW - 1);
+    const cy = v * (GH - 1);
+    const radius = 8;
+    const x0 = Math.max(1, Math.floor(cx - radius));
+    const x1 = Math.min(GW - 2, Math.ceil(cx + radius));
+    const y0 = Math.max(1, Math.floor(cy - radius));
+    const y1 = Math.min(GH - 2, Math.ceil(cy + radius));
+
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const dx = x - cx;
+        const dy = y - cy;
+        const d2 = (dx * dx + dy * dy) / (radius * radius);
+        if (d2 >= 1) continue;
+        const fall = 1 - d2;
+        field.v[y * GW + x] += strength * fall * fall;
+      }
+    }
+  }
+  /* ------------------------------- the film --------------------------- */
+
+  /** Organic superellipse silhouette with a soft, sine-warped rim. */
+  function buildMask(w, h) {
+    const mask = new Float32Array(w * h);
+    const p = 2.0;
+    for (let y = 0; y < h; y++) {
+      const v = (y + 0.5) / h;
+      const dv = Math.abs(v - 0.5) * 2;
+      for (let x = 0; x < w; x++) {
+        const u = (x + 0.5) / w;
+        const du = Math.abs(u - 0.5) * 2;
+        let d = Math.pow(Math.pow(du, p) + Math.pow(dv, p), 1 / p) * 1.07;
+        /* A smooth warp keeps the rim organic without dithering it. */
+        d += 0.09 * (
+          sinLut(TAU * (u * 1.7 + v * 0.9) + 1.3)
+          + 0.7 * sinLut(TAU * (u * 2.9 - v * 2.1) + 4.1)
+        );
+        /* Never let the warp push the sheet past the texture border, which
+         * would show up as a straight cut. */
+        const border = Math.min(Math.min(u, 1 - u), Math.min(v, 1 - v)) * 2;
+        mask[y * w + x] = smoothstep(1.0, 0.96, d) * smoothstep(0, 0.05, border);
+      }
+    }
+    return mask;
+  }
+
+  /** Rebuild the offscreen film texture for the current layout. */
+  function buildFilm() {
+    const w = clamp(Math.round(view.filmW / 2.6), 160, 400);
+    const h = Math.min(280, Math.round(w / FILM_ASPECT));
+
+    const filmCanvas = document.createElement('canvas');
+    filmCanvas.width = w;
+    filmCanvas.height = h;
+    const filmCtx = filmCanvas.getContext('2d');
+    const image = filmCtx.createImageData(w, h);
+
+    /* Noise lookups are precomputed per row and column: the weave is static
+     * in the material, so it costs three array reads per pixel. */
+    const colA = new Int32Array(w);
+    const colB = new Int32Array(w);
+    for (let x = 0; x < w; x++) {
+      colA[x] = x & (NOISE_SIZE - 1);
+      colB[x] = (x + 2) & (NOISE_SIZE - 1);
+    }
+    const rowA = new Int32Array(h);
+    const rowB = new Int32Array(h);
+    for (let y = 0; y < h; y++) {
+      rowA[y] = (y & (NOISE_SIZE - 1)) * NOISE_SIZE;
+      rowB[y] = ((y + 2) & (NOISE_SIZE - 1)) * NOISE_SIZE;
+    }
+
+    film = {
+      canvas: filmCanvas,
+      ctx: filmCtx,
+      image,
+      data: image.data,
+      w,
+      h,
+      mask: buildMask(w, h),
+      colA,
+      colB,
+      rowA,
+      rowB,
+    };
+  }
+
+  /* ------------------------------ colour ramps ------------------------ */
+
+  const rampR = new Uint8ClampedArray(RAMP_SIZE);
+  const rampG = new Uint8ClampedArray(RAMP_SIZE);
+  const rampB = new Uint8ClampedArray(RAMP_SIZE);
+  const sheenR = new Uint8ClampedArray(RAMP_SIZE);
+  const sheenG = new Uint8ClampedArray(RAMP_SIZE);
+  const sheenB = new Uint8ClampedArray(RAMP_SIZE);
+
+  /** Rebuilt every frame, so hue, saturation and contrast are free per pixel. */
+  function buildRamps() {
+    const mono = settings.monochrome;
+    const hue = settings.baseHue + settings.hueShift;
+    const sat = mono ? 0 : clamp(settings.baseSat * settings.saturation, 0, 100);
+    const light = settings.baseLight;
+    const contrast = settings.contrast;
+
+    for (let i = 0; i < RAMP_SIZE; i++) {
+      const t = i / (RAMP_SIZE - 1);
+      /* Contrast pivots below mid-grey, so the shadows stay inky. */
+      const shaped = clamp(0.42 + (t - 0.42) * contrast, 0, 1);
+      writeRamp(rampR, rampG, rampB, i, hue, sat, light * (0.06 + 1.12 * shaped), 1);
+      /* The sheen is a near-white highlight, only lightly tinted by the film. */
+      writeRamp(sheenR, sheenG, sheenB, i, hue, mono ? 0 : sat * 0.3, 50 + 38 * t, t);
+    }
+  }
+
+  /* ---------------------------- lighting tables ----------------------- */
+
+  const specTight = new Float32Array(256);
+  const specBroad = new Float32Array(256);
+  const envLUT = new Float32Array(256);
+  const backLUT = new Float32Array(256);
+
+  for (let i = 0; i < 256; i++) {
+    const t = i / 255;
+    specTight[i] = Math.pow(t, 28) * 0.8;    // tight silk glint
+    specBroad[i] = Math.pow(t, 13) * 0.22;   // broad silk sheen
+    /* Reflected environment: two narrow strip lights. Narrow bands are what
+     * turn a wave slope into a thin silk highlight instead of a wash. */
+    envLUT[i] = 0.03
+      + 0.85 * Math.exp(-Math.pow((t - 0.78) / 0.085, 2))
+      + 0.42 * Math.exp(-Math.pow((t - 0.3) / 0.09, 2));
+    /* What the film refracts: two soft bands of light behind it. */
+    backLUT[i] = 0.14
+      + 0.62 * Math.exp(-Math.pow((t - 0.34) / 0.09, 2))
+      + 0.52 * Math.exp(-Math.pow((t - 0.72) / 0.07, 2));
+  }
+
+  /* Key light from above-left, plus a second broad light from the right so
+   * the sheen stretches across the sheet like a silk weave. Both half
+   * vectors are constant because the view direction is fixed at +Z. */
+  const LX = -0.42;
+  const LY = -0.58;
+  const LZ = 0.70;
+  const H1X = -0.2277;
+  const H1Y = -0.3144;
+  const H1Z = 0.9216;
+  const H2X = 0.2930;
+  const H2Y = -0.1865;
+  const H2Z = 0.9377;
+  /* ------------------------------- shading ---------------------------- */
+
+  function renderFilm() {
+    if (!film) return;
+
+    const { w, h, data, mask, colA, colB, rowA, rowB } = film;
+    const fh = field.h;
+    const fgx = field.gx;
+    const fgy = field.gy;
+
+    /* The field's own amplitude is normalised away, so "height" is the only
+     * amplitude control and a slider drag can never pop the shading. */
+    const amp = (0.03 + 5.5 * settings.height) / Math.max(0.012, field.rms);
+    const grainAmt = settings.textureNoise;
+    const grainBump = settings.textureHeight * 0.45;
+    const reflAmt = settings.reflection;
+    const refrAmt = settings.refraction * 0.6;
+    const transAmt = settings.translucence;
+    const alphaScale = (0.58 + 0.42 * (1 - transAmt)) * 255;
+
+    /* Stay inside the field: its outer cells are the absorbing rim, which
+     * would otherwise shade as an artificial bright edge. */
+    const inset = 4;
+    const xStep = (GW - 1 - inset * 2) / w;
+    const yStep = (GH - 1 - inset * 2) / h;
+
+    let o = 0;
+    let mi = 0;
+
+    for (let py = 0; py < h; py++) {
+      const fy = inset + (py + 0.5) * yStep;
+      const y0 = fy | 0;
+      const y1 = y0 < GH - 1 ? y0 + 1 : y0;
+      const ty = fy - y0;
+      const r0 = y0 * GW;
+      const r1 = y1 * GW;
+      const w0y = 1 - ty;
+      const nRow = rowA[py];
+      const nRowDown = rowB[py];
+
+      for (let px = 0; px < w; px++) {
+        const fx = inset + (px + 0.5) * xStep;
+        const x0 = fx | 0;
+        const x1 = x0 < GW - 1 ? x0 + 1 : x0;
+        const tx = fx - x0;
+        const w0x = 1 - tx;
+
+        const i00 = r0 + x0;
+        const i10 = r0 + x1;
+        const i01 = r1 + x0;
+        const i11 = r1 + x1;
+        const a00 = w0x * w0y;
+        const a10 = tx * w0y;
+        const a01 = w0x * ty;
+        const a11 = tx * ty;
+
+        /* Bilinear resample of the field, then the static silk weave. */
+        const surf = (fh[i00] * a00 + fh[i10] * a10 + fh[i01] * a01 + fh[i11] * a11) * amp;
+        let sx = (fgx[i00] * a00 + fgx[i10] * a10 + fgx[i01] * a01 + fgx[i11] * a11) * amp;
+        let sy = (fgy[i00] * a00 + fgy[i10] * a10 + fgy[i01] * a01 + fgy[i11] * a11) * amp;
+
+        const nCol = colA[px];
+        const m = mask[mi];
+        const grain = noiseValue[nRow + nCol] * (1 / 255);
+        /* The weave fades out at the rim, so the silhouette stays clean. */
+        const bumpHere = grainBump * m;
+        sx += noiseGradX[nRow + colB[px]] * (1 / 127) * bumpHere;
+        sy += noiseGradY[nRowDown + nCol] * (1 / 127) * bumpHere;
+
+        const nx = -sx;
+        const ny = -sy;
+        const inv = 1 / Math.sqrt(nx * nx + ny * ny + 1);
+        const Nx = nx * inv;
+        const Ny = ny * inv;
+        const Nz = inv;
+
+        const ndl = Nx * LX + Ny * LY + Nz * LZ;
+        const diff = ndl > 0 ? ndl : 0;
+
+        const d1 = Nx * H1X + Ny * H1Y + Nz * H1Z;
+        const d2 = Nx * H2X + Ny * H2Y + Nz * H2Z;
+        const spec = (d1 > 0 ? specTight[(d1 * 255) | 0] : 0)
+          + (d2 > 0 ? specBroad[(d2 * 255) | 0] : 0);
+
+        const fres = 1 - Nz;
+        const rim = fres * fres * fres;
+
+        /* Reflected view ray (V is fixed at +Z) sampled from the env band. */
+        const ry = 2 * Nz * Ny;
+        const rx = 2 * Nz * Nx;
+        const envIdx = ((0.5 - ry * 1.2 - rx * 0.3) * 255) | 0;
+        const refl = envLUT[envIdx < 0 ? 0 : envIdx > 255 ? 255 : envIdx];
+
+        /* Refracted backlight: the surface behaves like a wobbling lens. */
+        const refIdx = ((0.5 + Nx * 1.45 + Ny * 0.8) * 255) | 0;
+        const refr = backLUT[refIdx < 0 ? 0 : refIdx > 255 ? 255 : refIdx];
+
+        /* The rim dims as the mask fades out, so the silhouette never shows a
+         * bright translucent halo over the black. */
+        const edge = 0.5 + 0.5 * m;
+        const lum = (0.04
+          + diff * 0.4
+          + rim * 0.55
+          + refl * reflAmt
+          + refr * refrAmt
+          /* Translucence glows through the slopes facing away from the key
+           * light, which is what a backlit thin film does. */
+          + transAmt * (0.1 + 0.6 * (1 - diff))
+          + (grain - 0.5) * grainAmt * 0.1 * m
+          + clamp(surf * 0.4, -0.5, 0.5) * 0.14) * edge;
+        const li = lum <= 0 ? 0 : lum >= 1 ? 255 : (lum * 255) | 0;
+        const si = spec >= 1 ? 255 : spec <= 0 ? 0 : (spec * 255) | 0;
+
+        data[o] = rampR[li] + sheenR[si];
+        data[o + 1] = rampG[li] + sheenG[si];
+        data[o + 2] = rampB[li] + sheenB[si];
+        data[o + 3] = m * alphaScale;
+
+        o += 4;
+        mi++;
+      }
+    }
+
+    film.ctx.putImageData(film.image, 0, 0);
+  }
+  /* ----------------------------- composition -------------------------- */
+
+  function layout() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+
+    view.dpr = dpr;
+    view.w = w;
+    view.h = h;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    canvas.style.width = `${w}px`;
+    canvas.style.height = `${h}px`;
+
+    const rect = panel.getBoundingClientRect();
+    const gap = 12;
+    const free = w >= 960
+      ? { x: rect.right + gap, y: 0, w: Math.max(160, w - rect.right - gap * 2), h }
+      : { x: 0, y: 0, w, h: Math.max(150, rect.top - gap) };
+
+    view.cx = free.x + free.w / 2;
+    view.cy = free.y + free.h * 0.5;
+
+    view.filmW = Math.max(200, Math.min(free.w * 0.94, free.h * 1.42));
+    view.filmH = view.filmW / FILM_ASPECT;
+    view.tilt = view.filmW < 460 ? 0.9 : 0.84;
+
+    buildFilm();
+  }
+
+  /** A very faint bloom in the film's own hue, so it sits in the dark. */
+  function drawBackdrop() {
+    const hue = (((settings.baseHue + settings.hueShift) % 360) + 360) % 360;
+    const sat = settings.monochrome ? 0 : 92;
+    const r = Math.max(view.filmW, view.filmH) * 0.8;
+    const g = ctx.createRadialGradient(view.cx, view.cy, 0, view.cx, view.cy, r);
+    g.addColorStop(0, `hsla(${hue}, ${sat}%, 52%, 0.12)`);
+    g.addColorStop(0.45, `hsla(${hue}, ${sat}%, 44%, 0.045)`);
+    g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, view.w, view.h);
+  }
+
+  /**
+   * The sheet drifts, rolls and breathes. The transform is kept on `view` so
+   * the pointer mapping can invert it and land ripples where the film looks.
+   */
+  function drawFilm(t) {
+    if (!film) return;
+
+    const m = view.motion;
+    m.x = Math.cos(t * 0.21) * view.filmW * 0.008;
+    m.y = Math.sin(t * 0.29) * view.filmH * 0.012;
+    m.roll = Math.sin(t * 0.17) * 0.016;
+    m.sx = 1 + Math.sin(t * 0.24) * 0.006;
+    m.sy = view.tilt * (1 + Math.sin(t * 0.19 + 1.3) * 0.006);
+
+    ctx.save();
+    ctx.translate(view.cx + m.x, view.cy + m.y);
+    ctx.rotate(m.roll);
+    ctx.scale(m.sx, m.sy);
+    ctx.drawImage(film.canvas, -view.filmW / 2, -view.filmH / 2, view.filmW, view.filmH);
+    ctx.restore();
+  }
+
+  function draw(t) {
+    ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, view.w, view.h);
+    drawBackdrop();
+    drawFilm(t);
+  }
+
+  /** Screen point -> sheet coordinates (0..1), or null when off the film. */
+  function sheetPoint(ev) {
+    const m = view.motion;
+    const dx = ev.clientX - view.cx - m.x;
+    const dy = ev.clientY - view.cy - m.y;
+    const c = Math.cos(-m.roll);
+    const s = Math.sin(-m.roll);
+    const u = (dx * c - dy * s) / (m.sx * view.filmW) + 0.5;
+    const v = (dx * s + dy * c) / (m.sy * view.filmH) + 0.5;
+    if (u < 0 || u > 1 || v < 0 || v > 1) return null;
+    return { u, v };
+  }
+  /* ------------------------------ colour pad -------------------------- */
+
+  const pad = document.getElementById('pad');
+  const padCtx = pad.getContext('2d');
+  const padState = { w: 0, h: 0, dpr: 1 };
+
+  function updatePadMeta() {
+    const [r, g, b] = hslChannels(settings.baseHue, settings.baseSat, settings.baseLight);
+    const hex = `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('').toUpperCase()}`;
+    document.getElementById('filmHex').textContent = hex;
+    document.getElementById('filmRgb').textContent = `rgb(${r}, ${g}, ${b})`;
+    document.getElementById('swatch').style.background = hex;
+  }
+
+  function sizePad() {
+    const rect = pad.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (padState.w !== rect.width || padState.h !== rect.height || padState.dpr !== dpr) {
+      padState.w = rect.width;
+      padState.h = rect.height;
+      padState.dpr = dpr;
+      pad.width = Math.max(1, Math.round(rect.width * dpr));
+      pad.height = Math.max(1, Math.round(rect.height * dpr));
+    }
+  }
+
+  /** Hue across, lightness down: the pad is the film's RGB colour picker. */
+  function drawPad() {
+    sizePad();
+    const { w, h } = padState;
+    if (w < 2 || h < 2) return;
+
+    padCtx.setTransform(padState.dpr, 0, 0, padState.dpr, 0, 0);
+    padCtx.clearRect(0, 0, w, h);
+
+    const across = padCtx.createLinearGradient(0, 0, w, 0);
+    for (let i = 0; i <= 12; i++) {
+      across.addColorStop(i / 12, `hsl(${(i / 12) * 360}, 88%, 55%)`);
+    }
+    padCtx.fillStyle = across;
+    padCtx.fillRect(0, 0, w, h);
+
+    const down = padCtx.createLinearGradient(0, 0, 0, h);
+    down.addColorStop(0, 'rgba(255, 255, 255, 0.9)');
+    down.addColorStop(0.4, 'rgba(255, 255, 255, 0)');
+    down.addColorStop(0.62, 'rgba(0, 0, 0, 0.1)');
+    down.addColorStop(1, 'rgba(0, 0, 0, 0.88)');
+    padCtx.fillStyle = down;
+    padCtx.fillRect(0, 0, w, h);
+
+    const kx = clamp((settings.baseHue / 360) * w, 8, w - 8);
+    const ky = clamp((1 - (settings.baseLight - LIGHT_MIN) / (LIGHT_MAX - LIGHT_MIN)) * h, 8, h - 8);
+
+    padCtx.beginPath();
+    padCtx.arc(kx, ky, 7, 0, TAU);
+    padCtx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+    padCtx.lineWidth = 2;
+    padCtx.stroke();
+
+    padCtx.beginPath();
+    padCtx.arc(kx, ky, 3.2, 0, TAU);
+    padCtx.fillStyle = `hsl(${settings.baseHue}, 88%, ${settings.baseLight}%)`;
+    padCtx.fill();
+  }
+
+  function padPick(ev) {
+    const rect = pad.getBoundingClientRect();
+    const x = clamp(ev.clientX - rect.left, 0, rect.width);
+    const y = clamp(ev.clientY - rect.top, 0, rect.height);
+    settings.baseHue = (x / rect.width) * 360;
+    settings.baseLight = LIGHT_MAX - (y / rect.height) * (LIGHT_MAX - LIGHT_MIN);
+    updatePadMeta();
+    drawPad();
+  }
+  /* ------------------------------- controls --------------------------- */
+
+  const monoBtn = document.getElementById('mono');
+  const randomBtn = document.getElementById('randomize');
+  const pauseBtn = document.getElementById('pause');
+
+  const pct = (v) => `${Math.round(v)}%`;
+  const times = (v) => `×${(v / 100).toFixed(2)}`;
+
+  const rangeBindings = [
+    { id: 'height', key: 'height', fmt: pct, scale: 0.01 },
+    { id: 'coherency', key: 'coherency', fmt: pct, scale: 0.01 },
+    { id: 'density', key: 'density', fmt: pct, scale: 0.01 },
+    { id: 'refraction', key: 'refraction', fmt: pct, scale: 0.01 },
+    { id: 'reflection', key: 'reflection', fmt: pct, scale: 0.01 },
+    { id: 'speed', key: 'speed', fmt: (v) => `×${(0.15 + (v / 100) * 1.85).toFixed(2)}` },
+    { id: 'translucence', key: 'translucence', fmt: pct, scale: 0.01 },
+    { id: 'textureNoise', key: 'textureNoise', fmt: pct, scale: 0.01 },
+    { id: 'textureHeight', key: 'textureHeight', fmt: pct, scale: 0.01 },
+    { id: 'hueShift', key: 'hueShift', fmt: (v) => `${Math.round(v)}°` },
+    { id: 'saturation', key: 'saturation', fmt: times, scale: 0.01 },
+    { id: 'contrast', key: 'contrast', fmt: times, scale: 0.01 },
+  ];
+
+  function bindRanges() {
+    for (const binding of rangeBindings) {
+      const input = document.getElementById(binding.id);
+      const output = document.getElementById(`${binding.id}Out`);
+
+      const apply = () => {
+        const raw = Number(input.value);
+        /* Speed is shown as a multiplier but drives the swell directly. */
+        if (binding.key === 'speed') settings.speed = 0.15 + (raw / 100) * 1.85;
+        else settings[binding.key] = binding.scale ? raw * binding.scale : raw;
+        if (output) output.textContent = binding.fmt(raw);
+      };
+
+      input.addEventListener('input', apply);
+      apply();                     // seed settings from the markup
+    }
+  }
+
+  function syncMono() {
+    monoBtn.setAttribute('aria-pressed', settings.monochrome ? 'true' : 'false');
+    monoBtn.textContent = settings.monochrome ? 'Monochrome on' : 'Monochrome';
+  }
+
+  function randomizeColour() {
+    settings.baseHue = Math.floor(Math.random() * 360);
+    settings.baseLight = lerp(44, 62, Math.random());
+    randomBtn.classList.remove('flash');
+    void randomBtn.offsetWidth;    // restart the CSS animation
+    randomBtn.classList.add('flash');
+    updatePadMeta();
+    drawPad();
+  }
+
+  function togglePause() {
+    state.paused = !state.paused;
+    pauseBtn.setAttribute('aria-pressed', state.paused ? 'true' : 'false');
+    pauseBtn.textContent = state.paused ? 'Play' : 'Pause';
+  }
+  function bindControls() {
+    monoBtn.addEventListener('click', () => {
+      settings.monochrome = !settings.monochrome;
+      syncMono();
+    });
+    randomBtn.addEventListener('click', randomizeColour);
+    pauseBtn.addEventListener('click', togglePause);
+
+    pad.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
+      pad.setPointerCapture(ev.pointerId);
+      padPick(ev);
+    });
+    pad.addEventListener('pointermove', (ev) => {
+      if (pad.hasPointerCapture(ev.pointerId)) padPick(ev);
+    });
+    pad.addEventListener('pointerup', (ev) => {
+      if (pad.hasPointerCapture(ev.pointerId)) pad.releasePointerCapture(ev.pointerId);
+    });
+
+    /* Arrow keys make the pad usable without a pointer. */
+    pad.addEventListener('keydown', (ev) => {
+      const step = ev.shiftKey ? 12 : 3;
+      let handled = true;
+
+      if (ev.key === 'ArrowLeft') settings.baseHue = (settings.baseHue - step + 360) % 360;
+      else if (ev.key === 'ArrowRight') settings.baseHue = (settings.baseHue + step) % 360;
+      else if (ev.key === 'ArrowUp') settings.baseLight = clamp(settings.baseLight + step * 0.6, LIGHT_MIN, LIGHT_MAX);
+      else if (ev.key === 'ArrowDown') settings.baseLight = clamp(settings.baseLight - step * 0.6, LIGHT_MIN, LIGHT_MAX);
+      else handled = false;
+
+      if (handled) {
+        ev.preventDefault();
+        updatePadMeta();
+        drawPad();
+      }
+    });
+
+    /* Dragging the film drops ripples into the wave field. */
+    canvas.addEventListener('pointerdown', (ev) => {
+      const p = sheetPoint(ev);
+      if (!p) return;
+      canvas.setPointerCapture(ev.pointerId);
+      disturb(p.u, p.v, 0.42);
+    });
+    canvas.addEventListener('pointermove', (ev) => {
+      if (!canvas.hasPointerCapture(ev.pointerId)) return;
+      const p = sheetPoint(ev);
+      if (p) disturb(p.u, p.v, 0.22);
+    });
+    canvas.addEventListener('pointerup', (ev) => {
+      if (canvas.hasPointerCapture(ev.pointerId)) canvas.releasePointerCapture(ev.pointerId);
+    });
+
+    window.addEventListener('keydown', (ev) => {
+      const el = ev.target;
+      const typing = el instanceof HTMLElement
+        && (el.isContentEditable || ['INPUT', 'BUTTON', 'TEXTAREA', 'SELECT', 'CANVAS'].includes(el.tagName));
+      if (typing) return;
+
+      if (ev.code === 'Space') {
+        ev.preventDefault();
+        togglePause();
+      } else if (ev.key === 'r' || ev.key === 'R') {
+        randomizeColour();
+      } else if (ev.key === 'm' || ev.key === 'M') {
+        settings.monochrome = !settings.monochrome;
+        syncMono();
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      layout();
+      drawPad();
+    });
+
+    if ('ResizeObserver' in window) {
+      new ResizeObserver(() => {
+        layout();
+        drawPad();
+      }).observe(panel);
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      lastFrame = 0;                 // drop the elapsed time of a hidden tab
+      simAccum = 0;
+    });
+  }
+  /* -------------------------------- loop ------------------------------ */
+
+  function update(dt) {
+    simAccum += dt;
+    let steps = 0;
+
+    while (simAccum >= SIM_STEP && steps < MAX_STEPS) {
+      simAccum -= SIM_STEP;
+      simTime += SIM_STEP;
+      driveSwell(simTime);
+      stepField();
+      steps++;
+    }
+    if (steps >= MAX_STEPS) simAccum = 0;   // drop the backlog of a slow tab
+
+    computeGradients();
+    /* Smoothed, so a slider drag or a dropped pebble cannot pop the shading. */
+    field.rms += (Math.max(0.012, measureRms()) - field.rms) * 0.1;
+  }
+
+  function tick(now) {
+    if (!lastFrame) lastFrame = now;
+    if (!state.fpsAt) state.fpsAt = now;
+
+    /* Clamp dt so a background tab cannot teleport the whole sheet. */
+    const dt = clamp((now - lastFrame) / 1000, 0.0001, 0.05);
+    lastFrame = now;
+
+    if (!state.paused) {
+      state.time += dt;
+      update(dt);
+    }
+
+    buildRamps();
+    renderFilm();
+    draw(state.time);
+
+    state.frames += 1;
+    if (now - state.fpsAt >= 500) {
+      state.fps = Math.round((state.frames * 1000) / (now - state.fpsAt));
+      stats.textContent = `${state.fps} fps · field ${GW}×${GH}`;
+      state.frames = 0;
+      state.fpsAt = now;
+    }
+
+    requestAnimationFrame(tick);
+  }
+
+  function init() {
+    bindRanges();          // seeds settings from the markup
+    bindControls();
+    syncMono();
+    layout();
+    drawPad();
+    updatePadMeta();
+
+    /* A short warm-up, so the sheet is already moving on the first frame. */
+    for (let i = 0; i < 30; i++) {
+      simTime += SIM_STEP;
+      driveSwell(simTime);
+      stepField();
+    }
+    computeGradients();
+    field.rms = Math.max(0.012, measureRms());
+
+    if (reduceMotion) {
+      const input = document.getElementById('speed');
+      input.value = '10';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    requestAnimationFrame(tick);
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
